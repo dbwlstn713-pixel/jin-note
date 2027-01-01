@@ -16,9 +16,9 @@
 </head>
 <body>
 <section id="lib">
-<header><h1>진 <b>노트</b></h1><button class="main" id="openPdf">PDF 열기</button><button id="newNote">새 노트</button><button id="od" hidden></button><button id="libMore" aria-label="더 보기">⋯</button></header>
-<div class="find"><input id="q" type="search" placeholder="노트 이름, 글상자, PDF 글자 찾기" aria-label="찾기"><select id="sort" aria-label="정렬"><option value="m">고친 날짜</option><option value="c">만든 날짜</option><option value="t">이름</option></select></div>
-<nav class="chips" id="chips"></nav><nav id="crumb" hidden aria-label="폴더 위치"></nav><div id="list"></div>
+<header><button id="tog" aria-label="폴더 목록 보이기·숨기기" aria-controls="chips"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14"/></svg></button><h1>진 <b>노트</b></h1><button class="main" id="openPdf">PDF 열기</button><button id="newNote">새 노트</button><button id="od" hidden></button><button id="libMore" aria-label="더 보기">⋯</button></header>
+<div id="libw"><nav id="chips" role="tree" aria-label="폴더"></nav><div id="libm"><div class="find"><input id="q" type="search" placeholder="노트 이름, 글상자, PDF 글자 찾기" aria-label="찾기"><select id="sort" aria-label="정렬"><option value="m">고친 날짜</option><option value="c">만든 날짜</option><option value="t">이름</option></select></div>
+<nav id="crumb" hidden aria-label="폴더 위치"></nav><div id="list"></div></div></div>
 </section>
 <section id="ed" hidden>
 <div id="bar"></div><div id="fav"></div><div id="tbar" hidden></div>
