@@ -4,7 +4,7 @@ const IC={back:'M15 5l-7 7 7 7',undo:'M9 7L4 12l5 5M4 12h10a5 5 0 010 10h-2',red
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const MM=1000/210,mm=w=>Math.round(w/MM*10)/10,SIZES=[.2,.3,.4,.5,.6,.7,.8,1,1.2,1.5,2,3],HW=[2,3,4,5,6,8,10,12],EW=[.1,1,2,3,4,5,6,8,10,12,15,20,30],COL=['#16151c','#55525f','#8b8895','#c4c1cf','#ffffff','#7a4a2b','#1261d6','#0c3f8f','#dc3128','#f0685c','#f28c28','#ffc400','#fff06a','#2f9e44','#8fd16a','#00a7a0','#4cc3f0','#9cc8ff','#6a4fc4','#a45cbb','#d98fe0','#e0457b','#ffa9c0','#5b3a1e','#665c9b','#3e5233','#97c45b','#2c2a52','#aacadf','#b52830','#f4d9ac','#003b36'];
 /* 설정 */
-const S={tool:'pen',last:'pen',pen:{y:'ball',c:'#16151c',w:.6*MM,pr:true},hi:{y:'round',c:'#ffc400',w:5*MM},era:{m:'part',w:5,hi:false,back:false},las:{m:'free'},fax:false,fas:false,laser:{m:'trail'},txt:{f:'gothic',s:22,c:'#16151c'},smooth:2,v5:1,shape:true,hold:320,finger:false,press:true,dark:false,favbar:true,v:2,pi:0,
+const S={tool:'pen',last:'pen',pen:{y:'ball',c:'#16151c',w:.6*MM,pr:true},hi:{y:'round',c:'#ffc400',w:5*MM},era:{m:'part',w:5,hi:false,back:false},las:{m:'free'},fax:false,fas:false,laser:{m:'trail'},txt:{f:'gothic',s:22,c:'#16151c'},smooth:2,v5:1,shape:true,hold:1000,v6:1,finger:false,tap:false,press:true,dark:false,favbar:true,v:2,pi:0,
   pre:[['볼펜','pen','ball','#16151c',.6],['직선','pen','line','#16151c',.6],['파랑 볼펜','pen','ball','#1261d6',.6],['빨강 볼펜','pen','ball','#dc3128',.6],['만년필','pen','foun','#16151c',.8],['붓펜','pen','brush','#16151c',1.5],['연필','pen','penc','#55525f',.7],['사인펜','pen','gel','#16151c',1],['캘리','pen','cali','#0c3f8f',2],['점선','pen','dot','#16151c',.7],['마커','pen','mark','#f28c28',3],['형광펜','hi','round','#ffc400',5]].map(([n,t,y,c,w])=>({n,t,o:{y,c,w:w*MM,...(t=='pen'?{pr:true}:{})}})),cols:[]};
 let sT;const keepSet=()=>{clearTimeout(sT);sT=setTimeout(()=>DB.put('kv','set',S).catch(()=>{}),300)};
 /* 캔버스 */
@@ -16,12 +16,12 @@ const layout=()=>{let y=0;Y=P.map(p=>{const t=y;y+=p.h+GAP;return t});Y.end=y-GA
 const pageAt=y=>{let a=0,b=P.length-1;while(a<b){const m=(a+b+1)>>1;Y[m]-GAP/2<=y?a=m:b=m-1}return a};
 const loading=new Set,ready=i=>IT.has(P[i].id),items=i=>{const d=P[i]?.id;if(N?.lz&&!N.ink)return[];if(d&&!IT.has(d)&&!loading.has(d)){loading.add(d);(N.lz?N.ink(d):DB.get('pages',d)).then(v=>{loading.delete(d);if(!IT.has(d))IT.set(d,v||[]);soon()}).catch(()=>loading.delete(d))}return IT.get(d)||[]};
 const loadAll=async L=>{await Promise.all(L.map(async p=>{if(!IT.has(p.id)){const v=N?.lz&&N.ink?await N.ink(p.id):await DB.get('pages',p.id)||[];if(!IT.has(p.id)&&!(N?.lz&&!N.ink))IT.set(p.id,v)}}))};
-const dirty=new Set;let dT,metaDirty=false,viewDirty=false,edited=false,saveErr=false;   // viewDirty: 보던 자리만 바뀜(고친 날짜를 바꾸지 않는다)
-function touch(pid){if(pid){dirty.add(pid);snaps.delete(pid)}metaDirty=true;clearTimeout(dT);dT=setTimeout(flush,350)}
+const dirty=new Set;let dT,dW=0,metaDirty=false,viewDirty=false,edited=false,saveErr=false;   // viewDirty: 보던 자리만 바뀜(고친 날짜를 바꾸지 않는다)
+function touch(pid){if(pid){dirty.add(pid);snaps.delete(pid)}metaDirty=true;dW=dW||Date.now();clearTimeout(dT);dT=setTimeout(flush,Math.max(0,Math.min(350,dW+1200-Date.now())))}   // 쉬지 않고 써도 1.2초마다 저장한다
 /* 페이지마다 필기한 날짜(n.wd)를 남긴다: 나중에 기간을 정해 손풀이를 찾을 때 쓴다 */
 const today=()=>{const d=new Date;return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 async function flush(){
-  if(!N)return;while(lateP.size)await Promise.all(lateP);if(!N)return;const n=N,D=[...dirty];dirty.clear();clearTimeout(dT);
+  if(!N)return;while(lateP.size)await Promise.all(lateP);if(!N)return;const n=N,D=[...dirty];dirty.clear();clearTimeout(dT);dW=0;
   try{for(const d of D){const v=IT.get(d)||[];await DB.put('pages',d,v);n.cnt[d]=v.length;const k=today(),w=(n.wd=n.wd||{})[d]=n.wd[d]||[];if(!w.includes(k))w.push(k);const t=v.filter(s=>s.t=='txt').map(s=>s.x).join(' ');if(t)n.txt[d]=t;else delete n.txt[d]}
     if(metaDirty||D.length){metaDirty=viewDirty=false;edited=true;n.m=Date.now();n.pages=P;await DB.put('notes',n.id,n);odSoon()}else if(viewDirty){viewDirty=false;await DB.patch('notes',n.id,m=>{m.view=n.view;if(n.th)m.th=n.th})}saveErr=false}
   catch(e){D.forEach(d=>dirty.add(d));if(!saveErr)say('저장하지 못했습니다. 저장 공간을 확인하고 노트를 내보내 두세요.',6000);saveErr=true}
@@ -99,7 +99,7 @@ const ro=new ResizeObserver(size);ro.observe(desk);
 /* 좌표 */
 let R0={left:0,top:0};const rect=()=>R0=desk.getBoundingClientRect(),wpt=e=>[(e.clientX-R0.left-V.x)/V.s,(e.clientY-R0.top-V.y)/V.s],loc=(q,i)=>[q[0],q[1]-Y[i]],on=(c,i)=>{world(c);c.translate(0,Y[i])};
 /* ── 펜 ── */
-let cur=null,lastPen=0;
+let cur=null,lastPen=-1e9;
 const wid=(o,p,a,b)=>{if(S.press===false)p=.5;                       // 펜 종류마다 굵기가 변하는 방식
   if(o.y=='cali'){const t=b&&dist(a,b)>.01?Math.atan2(b[1]-a[1],b[0]-a[0]):.8;return o.w*(.16+.95*Math.abs(Math.sin(t+.75)))}
   if(o.y=='gel'||o.y=='mark'||!o.pr)return o.w;if(o.y=='foun')return o.w*(.25+1.6*Math.pow(p,1.1));if(o.y=='brush')return o.w*(.1+2.3*Math.pow(p,1.5));return o.w*(.6+.8*Math.pow(p,.8))};
@@ -120,7 +120,7 @@ function pre(){for(const c of[L,T]){on(c,cur.i);c.setLineDash([]);c.lineCap=cur.
 function tip(f){const s=cur.s;wipe(T);on(T,cur.i);if(plain(s)){T.lineWidth=s.w;T.setLineDash(dashOf(s));pathOf(T,f?[...s.p,f]:s.p);T.stroke()}else{for(let i=Math.max(1,cur.n);i<s.p.length;i++)seg(T,s.p,i);ends(T,s.p);if(f){const b=s.p[s.p.length-1];T.lineWidth=b[2];T.beginPath();T.moveTo(b[0],b[1]);T.lineTo(f[0],f[1]);T.stroke()}}}
 function still(){                            // 잠깐 멈추면 도형으로
   if(!cur||cur.k||!cur.s)return;const n=performance.now(),t=cur.t;while(t.length>1&&t[1][2]<n-S.hold)t.shift();if(n-cur.t0<S.hold+60)return;
-  const z=t[t.length-1];if(!t.every(q=>Math.hypot(q[0]-z[0],q[1]-z[1])<11)){cur.no=false;return}if(cur.no)return;const k=guess(cur.s.p);if(!k){cur.no=true;if(cur.far>40)say('도형으로 알아보지 못해 글씨로 두었습니다');return}
+  const z=t[t.length-1];if(!t.every(q=>Math.hypot(q[0]-z[0],q[1]-z[1])<6)){cur.no=false;return}if(cur.no)return;const k=guess(cur.s.p);if(!k){cur.no=true;if(cur.far>40)say('도형으로 알아보지 못해 글씨로 두었습니다');return}
   cur.k0=cur.k=k;cur.hold=z;show();
 }
 function tag(c,k,q){                         // 딱 멈춘 각도를 펜 옆에 보여 준다
@@ -155,6 +155,10 @@ function end(e){
   if(s.k&&s.t=='pen')select(c.i,[s],true);
 }
 const drop=()=>{if(!cur)return;clearInterval(cur.h);if(cur.tool=='era')IT.set(cur.pid,cur.b);cur=null;wipe(L);wipe(T);render()};
+/* 펜이 중간에 끊기거나(아이패드가 입력을 가져감) 뗀 신호가 빠지면, 쓰던 데까지 남긴다 */
+const settle=()=>{if(cur)cur.s||cur.tool=='era'?end({}):drop()};
+/* 기록: 필기가 줄어든 까닭을 나중에 찾을 수 있게 노트에 짧게 남긴다(시각, 까닭) */
+const lg=k=>{if(N){const a=N.lg=N.lg||[];a.push([Date.now(),k]);if(a.length>80)a.splice(0,a.length-80)}};
 /* 지우개 */
 const cross4=(a,b,c,d)=>{const f=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);return f(a,b,c)*f(a,b,d)<0&&f(c,d,a)*f(c,d,b)<0};
 function brushed(s,a,b,r){const p=trace(s),d=r+s.w/2;if(p.length==1)return near(p[0],a,b)<d;for(let i=1;i<p.length;i++){const u=p[i-1],v=p[i];if(near(v,a,b)<d||near(a,u,v)<d||near(b,u,v)<d||cross4(a,b,u,v))return true}return near(p[0],a,b)<d}
@@ -270,6 +274,7 @@ $('menu').addEventListener('click',async e=>{
   if(k=='edit')return edit(sel.i,one());if(k=='crop')return cropBox(one());if(k=='style')return styleBox(A);
 });
 /* ── 손가락 ── */
+const palmy=()=>performance.now()-lastPen<1500;       // 쓰는 중에 놓인 손바닥
 const F=new Map();let g=null,glide=0,press=null,lp;
 const cen=()=>{const p=[...F.values()];return[p.reduce((t,a)=>t+a[0],0)/p.length-R0.left,p.reduce((t,a)=>t+a[1],0)/p.length-R0.top]},spread=()=>{const p=[...F.values()];return p[1]?[Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),Math.atan2(p[1][1]-p[0][1],p[1][0]-p[0][0])]:[0,0]};
 function grab(){rect();const c=cen(),[d,a]=spread();g={...(g||{t:performance.now(),m:0,v0:{...V}}),n:F.size,top:Math.max(g?.top||0,F.size),v:{...V},c,d,a,l:[[...c,performance.now()]]};
@@ -281,7 +286,7 @@ function pan(){
 }
 function letgo(){
   const q=g;g=null;clearTimeout(lp);if(!q)return;if(q.sel&&sel?.M)return dropSel(true);
-  if(q.m<10&&performance.now()-q.t<320){if(q.top==2)return step(undoL,redoL);if(q.top==3)return step(redoL,undoL);if(q.top==4)return focus();if(q.top==1)return tapAt(q.c)}
+  if(q.m<10&&performance.now()-q.t<320&&!palmy()){if(q.top==2&&S.tap){lg('손 되돌리기');step(undoL,redoL);return say('두 손가락 톡으로 되돌렸습니다')}if(q.top==3&&S.tap){step(redoL,undoL);return say('세 손가락 톡으로 다시 살렸습니다')}if(q.top==4)return focus();if(q.top==1)return tapAt(q.c)}
   const l=q.l,a=l[0],b=l[l.length-1],dt=b[2]-a[2];if(q.n==1&&l.length>2&&dt>0&&performance.now()-b[2]<50){let vy=(b[1]-a[1])/dt,t=performance.now();if(Math.abs(vy)>.15){const f=n=>{const d=Math.min(40,n-t);t=n;V.y+=vy*d;const y=V.y;keep();vy*=Math.pow(.9965,d);if(Math.abs(vy)<.03||V.y!=y){glide=0;return render()}render(true);glide=requestAnimationFrame(f)};glide=requestAnimationFrame(f);return}}
   render();
 }
@@ -297,8 +302,9 @@ desk.addEventListener('pointerdown',e=>{
   e.preventDefault();rect();try{desk.setPointerCapture(e.pointerId)}catch{}if(glide){cancelAnimationFrame(glide);glide=0}
   const finger=N?.lz||e.pointerType=='touch'&&!S.finger||S.tool=='hand'&&e.pointerType!='mouse'||S.tool=='hand';
   if(sel&&!cur&&!sel.d&&!F.size&&(!finger||e.pointerType=='touch')&&grabSel(e))return;if(sel?.d)return finger&&0;
-  if(finger&&!(S.tool=='laser'&&0)){if(cur||performance.now()-lastPen<350)return;F.set(e.pointerId,[e.clientX,e.clientY]);grab();clearTimeout(lp);if(F.size==1){const x=e.clientX,y=e.clientY;lp=setTimeout(()=>{if(g&&g.m<8&&F.size==1)longAt(e,x,y)},520)}return}
+  if(finger&&!(S.tool=='laser'&&0)){if(cur||performance.now()-lastPen<350)return;F.set(e.pointerId,[e.clientX,e.clientY]);grab();clearTimeout(lp);if(F.size==1){const x=e.clientX,y=e.clientY;lp=setTimeout(()=>{if(g&&g.m<8&&F.size==1&&!palmy())longAt(e,x,y)},520)}return}
   if(e.pointerType=='touch'&&(F.size||cur)){if(cur&&cur.ty=='touch'){F.set(cur.id,cur.xy||[e.clientX,e.clientY]);drop()}F.set(e.pointerId,[e.clientX,e.clientY]);return grab()}
+  if(e.pointerType=='pen'&&cur?.ty=='pen'){lg('뗌 빠짐');clearTimeout(lp);settle()}if(e.pointerType=='pen'&&lasOn){lasOn.end=performance.now();lasOn=null}
   if(cur||lasOn||e.button>0&&e.button!=5)return;if(F.size){F.clear();g=null;render()}$('menu').hidden=true;
   if(S.tool=='laser')return laser(e,0);unsel();if(begin(e)){cur.xy=[e.clientX,e.clientY];if(S.tool=='las'||S.tool=='txt'){const x=e.clientX,y=e.clientY;clearTimeout(lp);lp=setTimeout(()=>{if(cur&&cur.far<6){cur=null;wipe(L);longAt(e,x,y)}},520)}}
 });
@@ -308,7 +314,7 @@ desk.addEventListener('pointermove',e=>{
 });
 function up(e){
   const ok=e.type=='pointerup';if(e.pointerType=='pen')lastPen=performance.now();if(sel?.d&&e.pointerId==sel.d.id)return dropSel(ok);if(lasOn&&e.pointerId==lasOn.id)return laser(e,2);
-  if(cur&&e.pointerId==cur.id){clearTimeout(lp);ok?end(e):drop()}else if(F.delete(e.pointerId)){if(F.size){if(g?.sel&&sel?.M)return;grab()}else letgo()}
+  if(cur&&e.pointerId==cur.id){clearTimeout(lp);if(ok)end(e);else{lg('끊김');cur.ty=='pen'||cur.far>=6?settle():drop()}}else if(F.delete(e.pointerId)){if(F.size){if(g?.sel&&sel?.M)return;grab()}else letgo()}
 }
 desk.addEventListener('pointerup',up);desk.addEventListener('pointercancel',up);
 let wT;desk.addEventListener('wheel',e=>{if(e.target.closest('#pages'))return;e.preventDefault();rect();const x=e.clientX-R0.left,y=e.clientY-R0.top;if(e.ctrlKey){const s=Math.min(8,Math.max(zmin(),V.s*Math.exp(-e.deltaY*.004))),z=s/V.s;V.x=x-(x-V.x)*z;V.y=y-(y-V.y)*z;V.s=s}else{V.x-=e.deltaX;V.y-=e.deltaY}keep();hideTx();$('menu').hidden=true;render(true);clearTimeout(wT);wT2=1;wT=setTimeout(()=>{wT2=0;render()},90)},{passive:false});
