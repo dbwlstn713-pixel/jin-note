@@ -44,15 +44,23 @@ async function fileSrc(f){
     eager++;try{const e=Math.min(m.size,Math.max(y,x+393216)),q=await fetch(m['@microsoft.graph.downloadUrl'],{headers:{range:`bytes=${x}-${e-1}`}});if(q.status==200){const a=await q.arrayBuffer();return a.slice(x,y)}if(q.status!=206){m=await farMeta(f);throw new OdErr(q.status)}const a=await q.arrayBuffer();have.unshift([x,x+a.byteLength,a]);if(have.length>90)have.splice(60,1);return a.slice(0,y-x)}finally{eager--}}};
 }
 /* 옮겨 온 노트(lz)는 목록만 먼저 받고, 필기(p-번호)는 처음 열 때 받는다 */
-async function inkOf(n){if(!n.lz)return;if(!LINK||!OD.key())throw new OdErr('link');const r=await OD.rec();if(!r.data)await base(r);await bgRun('unpack',{buf:(await down(`${item(r.data)}:/p-${n.id}`)).b});delete n.lz;await DB.patch('notes',n.id,m=>{delete m.lz})}
-const imgRefs=async n=>{const o=new Set;for(const p of n.pages)if(n.cnt?.[p.id])for(const s of(N?.id==n.id&&IT.get(p.id))||await DB.get('pages',p.id)||[])if(s.t=='img')o.add(s.f);return o};
+/* q-번호: 쪽마다 따로 누른 필기 묶음 [머리 길이 4][{쪽:[자리,길이]}][내용]. 보고 있는 쪽을 먼저 받아 보여 주고, 나머지는 뒤에서 한꺼번에 저장한다 */
+async function inkOf(n,show){
+  if(!n.lz)return;if(!LINK||!OD.key())throw new OdErr('link');const r=await OD.rec();if(!r.data)await base(r);let m;
+  try{m=await G(`${item(r.data)}:/q-${n.id}?select=id,size,@microsoft.graph.downloadUrl`)}catch(e){if(e.s!=404)throw e}
+  if(!m)await bgRun('unpack',{buf:(await down(`${item(r.data)}:/p-${n.id}`)).b});
+  else{const u=m['@microsoft.graph.downloadUrl'],rng=async(a,b)=>{const q=await fetch(u,{headers:{range:`bytes=${a}-${b-1}`}});if(!q.ok)throw new OdErr(q.status);const d=new Uint8Array(await q.arrayBuffer());return q.status==200?d.subarray(a,b):d};
+    const all=show&&m.size>4e5?fetch(u).then(q=>{if(!q.ok)throw new OdErr(q.status);return q.arrayBuffer()}).then(b=>new Uint8Array(b)):null;all?.catch(()=>{});
+    let h=await rng(0,Math.min(m.size,262144));const z=4+new DataView(h.buffer,h.byteOffset).getUint32(0,true);if(z>h.length)h=await rng(0,z);const ix=JSON.parse(new TextDecoder().decode(h.subarray(4,z)));
+    if(show){n.ink=async d=>{const e=ix[d];if(!e)return[];const a=z+e[0],b=a+e[1];return ungz(b<=h.length?h.slice(a,b):n.inkAll?n.inkAll.slice(a,b):await rng(a,b))};show()}
+    const B=m.size<=h.length?h:await(all||rng(0,m.size));n.inkAll=B;await DB.puts('pages',Object.entries(ix).map(([k,[a,l]])=>[k,B.slice(z+a,z+a+l)]));delete n.ink;delete n.inkAll}
+  delete n.lz;await DB.patch('notes',n.id,m=>{delete m.lz})}
 const pdfName=n=>safe(n.t)+'.pdf',refs=async n=>{const P1={},fs=new Set;for(const p of n.pages){if(p.pdf)fs.add(p.pdf.f);const A=await DB.get('pages',p.id);if(A?.length){P1[p.id]=A;for(const s of A)if(s.t=='img')fs.add(s.f)}}return{P1,fs}};
 async function base(r){if(!r.root)r.root=(await G(ROOT)).id;const top=item(r.root);if(!r.data)r.data=await folder(top,DATA);for(const f of(await DB.get('kv','folders')||[]).sort((a,b)=>a.split('/').length-b.split('/').length))if(!r.fold[f]){const i=f.lastIndexOf('/'),up=i<0?r.root:r.fold[f.slice(0,i)]||r.root;r.fold[f]=await folder(item(up),safe(f.slice(i+1)));await OD.keep()}}
 async function pushNote(n,r,leave){
   const o=r.notes[n.id]=r.notes[n.id]||{};
   if(o.m!==n.m){                              // 필기 원본 먼저(작고 빠르다)
-    const m=n.m,fs=new Set;for(const p of n.pages)if(p.pdf)fs.add(p.pdf.f);if(!n.lz)for(const s of await imgRefs(n))fs.add(s);for(const f of fs)if(!r.files[f]){const b=await DB.get('files',f);if(!b)continue;const x=await put1(new Blob([b]),{dir:r.data,name:'f-'+f,over:true});r.files[f]=x.id;await OD.keep();if(b.byteLength>6e6)bgRun('head',{f}).then(h=>h&&put1(h,{dir:r.data,name:'h-'+f,over:true})).catch(()=>{})}
-    const{view,...note}=n,blob=await bgRun('pack',{note,od:{pdf:o.pdf,name:o.name,dir:o.dir}});OD.big=blob.size>1e6;let x;
+    const m=n.m,{view,...note}=n,{b:blob,fs}=await bgRun('pack',{note,od:{pdf:o.pdf,name:o.name,dir:o.dir}});OD.big=blob.size>1e6;let x;for(const f of fs)if(!r.files[f]){const b=await DB.get('files',f);if(!b)continue;x=await put1(new Blob([b]),{dir:r.data,name:'f-'+f,over:true});r.files[f]=x.id;await OD.keep();if(b.byteLength>6e6)bgRun('head',{f}).then(h=>h&&put1(h,{dir:r.data,name:'h-'+f,over:true})).catch(()=>{})}
     try{x=await put1(blob,{id:o.js,dir:r.data,name:`n-${n.id}.json`,et:o.et,over:true})}
     catch(e){if(e.s==412){await pullNote(n.id,o.js,r,true);x=await put1(blob,{id:o.js,dir:r.data,name:`n-${n.id}.json`,over:true})}else if(e.s==404){delete o.js;delete o.et;x=await put1(blob,{dir:r.data,name:`n-${n.id}.json`,over:true})}else throw e}
     o.js=x.id;o.et=x.eTag;o.m=m;await OD.keep();

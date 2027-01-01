@@ -4,7 +4,7 @@ const IC={back:'M15 5l-7 7 7 7',undo:'M9 7L4 12l5 5M4 12h10a5 5 0 010 10h-2',red
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const MM=1000/210,mm=w=>Math.round(w/MM*10)/10,SIZES=[.2,.3,.4,.5,.6,.7,.8,1,1.2,1.5,2,3],HW=[2,3,4,5,6,8,10,12],EW=[.1,1,2,3,4,5,6,8,10,12,15,20,30],COL=['#16151c','#55525f','#8b8895','#c4c1cf','#ffffff','#7a4a2b','#1261d6','#0c3f8f','#dc3128','#f0685c','#f28c28','#ffc400','#fff06a','#2f9e44','#8fd16a','#00a7a0','#4cc3f0','#9cc8ff','#6a4fc4','#a45cbb','#d98fe0','#e0457b','#ffa9c0','#5b3a1e','#665c9b','#3e5233','#97c45b','#2c2a52','#aacadf','#b52830','#f4d9ac','#003b36'];
 /* 설정 */
-const S={tool:'pen',last:'pen',pen:{y:'ball',c:'#16151c',w:.6*MM,pr:true},hi:{y:'round',c:'#ffc400',w:5*MM},era:{m:'part',w:5,hi:false,back:false},las:{m:'free'},fax:false,fas:false,laser:{m:'trail'},txt:{f:'gothic',s:22,c:'#16151c'},smooth:1,shape:true,hold:320,finger:false,dark:false,favbar:true,v:2,pi:0,
+const S={tool:'pen',last:'pen',pen:{y:'ball',c:'#16151c',w:.6*MM,pr:true},hi:{y:'round',c:'#ffc400',w:5*MM},era:{m:'part',w:5,hi:false,back:false},las:{m:'free'},fax:false,fas:false,laser:{m:'trail'},txt:{f:'gothic',s:22,c:'#16151c'},smooth:1,shape:true,hold:320,finger:false,press:true,dark:false,favbar:true,v:2,pi:0,
   pre:[['볼펜','pen','ball','#16151c',.6],['직선','pen','line','#16151c',.6],['파랑 볼펜','pen','ball','#1261d6',.6],['빨강 볼펜','pen','ball','#dc3128',.6],['만년필','pen','foun','#16151c',.8],['붓펜','pen','brush','#16151c',1.5],['연필','pen','penc','#55525f',.7],['사인펜','pen','gel','#16151c',1],['캘리','pen','cali','#0c3f8f',2],['점선','pen','dot','#16151c',.7],['마커','pen','mark','#f28c28',3],['형광펜','hi','round','#ffc400',5]].map(([n,t,y,c,w])=>({n,t,o:{y,c,w:w*MM,...(t=='pen'?{pr:true}:{})}})),cols:[]};
 let sT;const keepSet=()=>{clearTimeout(sT);sT=setTimeout(()=>DB.put('kv','set',S).catch(()=>{}),300)};
 /* 캔버스 */
@@ -14,8 +14,8 @@ const world=c=>c.setTransform(V.s*dpr,0,0,V.s*dpr,V.x*dpr,V.y*dpr),wipe=c=>{c.se
 let N=null,P=[],Y=[],IT=new Map(),undoL=[],redoL=[],sel=null,clip=null,hide=null;
 const layout=()=>{let y=0;Y=P.map(p=>{const t=y;y+=p.h+GAP;return t});Y.end=y-GAP};
 const pageAt=y=>{let a=0,b=P.length-1;while(a<b){const m=(a+b+1)>>1;Y[m]-GAP/2<=y?a=m:b=m-1}return a};
-const loading=new Set,ready=i=>IT.has(P[i].id),items=i=>{if(N?.lz)return[];const d=P[i]?.id;if(d&&!IT.has(d)&&!loading.has(d)){loading.add(d);DB.get('pages',d).then(v=>{loading.delete(d);if(!IT.has(d))IT.set(d,v||[]);soon()}).catch(()=>loading.delete(d))}return IT.get(d)||[]};
-const loadAll=async L=>{await Promise.all(L.map(async p=>{if(!IT.has(p.id))IT.set(p.id,await DB.get('pages',p.id)||[])}))};
+const loading=new Set,ready=i=>IT.has(P[i].id),items=i=>{const d=P[i]?.id;if(N?.lz&&!N.ink)return[];if(d&&!IT.has(d)&&!loading.has(d)){loading.add(d);(N.lz?N.ink(d):DB.get('pages',d)).then(v=>{loading.delete(d);if(!IT.has(d))IT.set(d,v||[]);soon()}).catch(()=>loading.delete(d))}return IT.get(d)||[]};
+const loadAll=async L=>{await Promise.all(L.map(async p=>{if(!IT.has(p.id)){const v=N?.lz&&N.ink?await N.ink(p.id):await DB.get('pages',p.id)||[];if(!IT.has(p.id)&&!(N?.lz&&!N.ink))IT.set(p.id,v)}}))};
 const dirty=new Set;let dT,metaDirty=false,viewDirty=false,edited=false,saveErr=false;   // viewDirty: 보던 자리만 바뀜(고친 날짜를 바꾸지 않는다)
 function touch(pid){if(pid){dirty.add(pid);snaps.delete(pid)}metaDirty=true;clearTimeout(dT);dT=setTimeout(flush,350)}
 /* 페이지마다 필기한 날짜(n.wd)를 남긴다: 나중에 기간을 정해 손풀이를 찾을 때 쓴다 */
@@ -52,6 +52,7 @@ const bgOf=p=>{const k=bgKey(p);return bgs.get(k)||lows.get(k)};
 async function bgNext(){
   if(bgRun2>=2||!N)return;const[a,b]=seen(),want=V.s*dpr*1000,lv=[1100,1600,2200,2800].find(v=>v>=want*.93)||2800,o=[],mv=!!(g||glide||wT2);
   if(Math.abs(V.y-bgY)>4){bgDir=V.y<bgY?1:-1;bgY=V.y}
+  for(let i=Math.max(0,a-1);i<=Math.min(P.length-1,b+2);i++)items(i);          // 옆 쪽 필기도 미리 읽어 둔다
   const low=i=>o.push([i,LOW]),far=bgDir>0?[b+1,b+2,a-1,b+3]:[a-1,a-2,b+1,a-3];for(let i=a;i<=b;i++)low(i);low(far[0]);if(!mv)for(let i=a;i<=b;i++)o.push([i,lv]);far.slice(1).forEach(low);if(!mv)o.push([far[0],Math.min(lv,2200)]);
   for(const[i,w]of o){const p=P[i];if(!p?.pdf)continue;const k=bgKey(p),h=bgs.get(k),key=k+'@'+w;if(h&&(h.bad||h.w>=w)||w==LOW&&lows.has(k)||bgIng.has(key))continue;
     bgIng.add(key);bgRun2++;const nid=N.id;
@@ -94,7 +95,7 @@ const ro=new ResizeObserver(size);ro.observe(desk);
 let R0={left:0,top:0};const rect=()=>R0=desk.getBoundingClientRect(),wpt=e=>[(e.clientX-R0.left-V.x)/V.s,(e.clientY-R0.top-V.y)/V.s],loc=(q,i)=>[q[0],q[1]-Y[i]],on=(c,i)=>{world(c);c.translate(0,Y[i])};
 /* ── 펜 ── */
 let cur=null,lastPen=0;
-const wid=(o,p,a,b)=>{                       // 펜 종류마다 굵기가 변하는 방식
+const wid=(o,p,a,b)=>{if(S.press===false)p=.5;                       // 펜 종류마다 굵기가 변하는 방식
   if(o.y=='cali'){const t=b&&dist(a,b)>.01?Math.atan2(b[1]-a[1],b[0]-a[0]):.8;return o.w*(.16+.95*Math.abs(Math.sin(t+.75)))}
   if(o.y=='gel'||o.y=='mark'||!o.pr)return o.w;if(o.y=='foun')return o.w*(.25+1.6*Math.pow(p,1.1));if(o.y=='brush')return o.w*(.1+2.3*Math.pow(p,1.5));return o.w*(.6+.8*Math.pow(p,.8))};
 const SM=[.9,.62,.38];

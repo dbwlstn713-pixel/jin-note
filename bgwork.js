@@ -1,11 +1,11 @@
 "use strict";
 /* 무거운 일: 백업할 필기 묶기, 보기용 PDF 만들기. 화면이 멈추지 않게 일꾼(Worker)에서 하고, 안 되는 기기에서는 화면 쪽에서 한다 */
 const gz=async b=>self.CompressionStream?new Response(b.stream().pipeThrough(new CompressionStream('gzip'))).blob():b;
-const ungz=async b=>{const u=new Uint8Array(b,0,2);return u[0]==0x1f&&u[1]==0x8b?new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json():JSON.parse(new TextDecoder().decode(b))};
+const ungz=async b=>{const u=b instanceof Uint8Array?b:new Uint8Array(b);return u[0]==0x1f&&u[1]==0x8b?new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json():JSON.parse(new TextDecoder().decode(b))};
 const BG={
   async pack({note,od}){                     // 필기 원본 한 덩어리. 크면 눌러 담는다
-    const pages={};for(const p of note.pages){const A=await DB.get('pages',p.id);if(A?.length)pages[p.id]=A}
-    const b=new Blob([JSON.stringify({v:1,note,pages,od,ix:await DB.get('kv','ix-'+note.id)})],{type:'application/json'});return b.size>3e5?gz(b):b;
+    const pages={},fs=new Set;for(const p of note.pages){if(p.pdf)fs.add(p.pdf.f);const A=await DB.get('pages',p.id);if(A?.length){pages[p.id]=A;for(const s of A)if(s.t=='img')fs.add(s.f)}}
+    const b=new Blob([JSON.stringify({v:1,note,pages,od,ix:await DB.get('kv','ix-'+note.id)})],{type:'application/json'});return{b:b.size>3e5?await gz(b):b,fs:[...fs]};
   },
   async pdf({pages}){const L0=[];for(const p of pages)L0.push({p,items:await DB.get('pages',p.id)||[]});await loadImgs(L0.map(x=>x.items)).catch(()=>{});return new Blob([await makePdf(L0,env)],{type:'application/pdf'})},
   /* 큰 교재를 처음 여는 데 드는 조각만 모은 묶음(h-번호): [머리 길이 4바이트][구간 목록][내용] */

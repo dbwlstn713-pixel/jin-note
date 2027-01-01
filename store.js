@@ -3,7 +3,7 @@
 const DB={
   open(){return this.p=this.p||new Promise((ok,no)=>{const r=indexedDB.open('jin-notes',1);r.onupgradeneeded=()=>{for(const s of['notes','pages','files','kv'])r.result.createObjectStore(s)};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})},
   async tx(s,m,f){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction(s,m),r=f(t.objectStore(s));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error)})},
-  async get(s,k){const v=await this.tx(s,'readonly',o=>o.get(k));return s=='files'&&v instanceof Blob?v.arrayBuffer():v},
+  async get(s,k){const v=await this.tx(s,'readonly',o=>o.get(k));return s=='files'&&v instanceof Blob?v.arrayBuffer():s=='pages'&&v instanceof Uint8Array?ungz(v):v},
   raw(s,k){return this.tx(s,'readonly',o=>o.get(k))},
   puts(s,E){return this.tx(s,'readwrite',o=>{for(const[k,v]of E)o.put(v,k)})},
   patch(s,k,f){return this.tx(s,'readwrite',o=>{const r=o.get(k);r.onsuccess=()=>{if(r.result){f(r.result);o.put(r.result,k)}}})},

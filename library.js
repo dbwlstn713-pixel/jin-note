@@ -63,7 +63,7 @@ function toolPop(t,b){
   if(t=='txt')h='<h3>쓸 곳을 누르면 글상자가 생깁니다. 글꼴과 크기는 쓰는 동안 위쪽 막대에서 바꿉니다.</h3>';if(t=='hand')h='<h3>보기 도구에서는 펜으로도 화면만 움직입니다.</h3>';
   pop(b,h,d=>{if(d.c)o.c=d.c;if(d.y)o.y=d.y;if(d.w)o.w=t=='era'?+d.w:+d.w*MM;if(d.k=='sm')S.smooth=+d.v;else if(d.k)o[d.k]=d.k=='pt'?+d.v:d.v;
     if(d.do=='clear'){const i=now();change([[P[i].id,items(i).filter(s=>s.lock)]]);render();return shutPop()}re()});
-  if(t=='pen'||t=='hi')paintKinds(t,o);fine(w=>{o.w=w;re()},o.w);if(t=='era'){$('wm').onclick=()=>{eraSize(-.5);re()};$('wp').onclick=()=>{eraSize(.5);re()}}if($('colr'))$('colr').onchange=e=>{o.c=e.target.value;addCol(o.c);re()};for(const[i,f]of[['pr',v=>o.pr=v],['st',v=>S.hiStraight=v],['eh',v=>o.hi=v],['eb',v=>o.back=v]])if($(i))$(i).onchange=e=>{f(e.target.checked);re()};
+  if(t=='pen'||t=='hi')paintKinds(t,o);fine(w=>{o.w=w;re()},o.w);if(t=='era'){$('wm').onclick=()=>{eraSize(-.5);re()};$('wp').onclick=()=>{eraSize(.5);re()}}if($('colr'))$('colr').onchange=e=>{o.c=e.target.value;addCol(o.c);re()};for(const[i,f]of[['pr',v=>{o.pr=v;const q=S.pre[S.pi];if(q&&same(q))q.o.pr=v;if(v)S.press=true}],['st',v=>S.hiStraight=v],['eh',v=>o.hi=v],['eb',v=>o.back=v]])if($(i))$(i).onchange=e=>{f(e.target.checked);re()};
 }
 const now=()=>pageAt((H/2-V.y)/V.s);
 function styleBox(A){                          // 올가미 → 스타일
@@ -94,7 +94,7 @@ addEventListener('paste',e=>{if(!N||/INPUT|TEXTAREA/.test(e.target.tagName))retu
 desk.addEventListener('dragover',e=>e.preventDefault());desk.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f?.type.startsWith('image/'))putImg(f,now(),[500,P[now()].h/2])});
 function setPop(b){
   const c=(k,n)=>`<div class="row"><span>${n}</span><input type="checkbox" data-s="${k}" ${S[k]?'checked':''} aria-label="${n}"></div>`;
-  pop(b,`${c('shape','그리고 멈추면 도형으로 바꾸기')}<h3>멈추는 시간</h3>${segs('hold',S.hold,[[200,'짧게'],[320,'보통'],[520,'길게']])}${c('finger','손가락으로도 쓰기')}${c('dark','어두운 종이')}${c('favbar','펜 프리셋 막대 보이기')}<div class="col"><button data-a="focus">도구 숨기고 보기</button><button data-a="fit">화면 너비에 맞추기</button><button data-a="paper">종이 바꾸기</button></div>`,d=>{if(d.k){S.hold=+d.v;keepSet();return setPop(b)}if(d.a=='focus'){shutPop();focus()}if(d.a=='fit'){shutPop();fit()}if(d.a=='paper'){shutPop();paperBox()}});
+  pop(b,`${c('shape','그리고 멈추면 도형으로 바꾸기')}<h3>멈추는 시간</h3>${segs('hold',S.hold,[[200,'짧게'],[320,'보통'],[520,'길게']])}${c('press','누르는 힘에 따라 굵기 바꾸기(모든 펜)')}${c('finger','손가락으로도 쓰기')}${c('dark','어두운 종이')}${c('favbar','펜 프리셋 막대 보이기')}<div class="col"><button data-a="focus">도구 숨기고 보기</button><button data-a="fit">화면 너비에 맞추기</button><button data-a="paper">종이 바꾸기</button></div>`,d=>{if(d.k){S.hold=+d.v;keepSet();return setPop(b)}if(d.a=='focus'){shutPop();focus()}if(d.a=='fit'){shutPop();fit()}if(d.a=='paper'){shutPop();paperBox()}});
   $('pop').onchange=e=>{const k=e.target.dataset.s;if(k){S[k]=e.target.checked;keepSet();paintBar()}};
 }
 /* ── 대화 상자 ── */
@@ -187,7 +187,7 @@ async function openNote(n){
   if(!TB.some(t=>t.id==n.id))TB.push({id:n.id,t:n.t});$('lib').hidden=true;$('ed').hidden=false;$('pages').hidden=true;PS.clear();pMode=false;tabs();bar();btns();size();
   const v=n.view;if(v){V.s=v.s*(v.w?W/v.w:1);V.x=v.x;V.y=v.y*(v.w?W/v.w:1)}else{V.s=Math.min((W-28)/PW,1.5);V.y=14}keep();render();try{localStorage.setItem('jin-open',n.id)}catch{}
   if(!lz)return;say('필기를 받는 중…',600000);      // 교재는 먼저 보이고, 필기는 받는 대로 얹는다
-  try{await inkOf(n);if(N?.id==n.id){delete N.lz;IT.clear();snaps.clear();$('msg').hidden=true;render();if(!$('pages').hidden)thumbs()}}
+  try{await inkOf(n,()=>{if(N?.id==n.id){$('msg').hidden=true;loading.clear();render()}});if(N?.id==n.id){delete N.lz;loading.clear();$('msg').hidden=true;render();if(!$('pages').hidden)thumbs()}}
   catch(e){console.warn('ink',e);if(N?.id!=n.id)return;$('msg').hidden=true;TB=TB.filter(t=>t.id!=n.id);await shelf();return dlg('<h2>아직 열 수 없습니다</h2><p>이 노트의 필기를 처음 받으려면 인터넷과 원드라이브 연결이 필요합니다. 연결을 확인하고 다시 열어 주세요.</p>')}
 }
 /* 지금 노트를 저장하고 놓는다 */
