@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>진 노트</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="진 노트">
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="교재 PDF에 손풀이를 쓰는 필기장. PDF를 열어 사본에 펜·형광펜으로 쓰고, 올가미로 고치고, 도형과 함수 곡선을 반듯하게 그린 뒤 원하는 페이지 범위만 PDF로 내보낸다. 노트 목록과 위쪽 도구 막대가 있는 아이패드용 화면. 필기 앱, 노트 앱, PDF 필기.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<section id="lib">
+<header><h1>진 노트</h1><button class="main" id="openPdf">PDF 열기</button><button id="newNote">새 노트</button><button id="od" hidden></button><button id="libMore" aria-label="더 보기">⋯</button></header>
+<div class="find"><input id="q" type="search" placeholder="노트 이름, 글상자, PDF 글자 찾기" aria-label="찾기"><select id="sort" aria-label="정렬"><option value="m">고친 날짜</option><option value="c">만든 날짜</option><option value="t">이름</option></select></div>
+<nav class="chips" id="chips"></nav><div id="list"></div>
+</section>
+<section id="ed" hidden>
+<div id="bar"></div><div id="fav"></div><div id="tbar" hidden></div>
+<main id="desk"><canvas id="base"></canvas><canvas id="live"></canvas><canvas id="tail"></canvas><canvas id="knob"></canvas><canvas id="fx"></canvas>
+<textarea id="tx" hidden aria-label="글상자"></textarea><div id="ruler" hidden><button id="deg">0°</button></div>
+<button id="pg"></button><div id="menu" hidden></div><div id="msg" hidden></div>
+<aside id="pages" hidden><div class="seg" id="pf"></div><div id="thumbs"></div><div id="pact"></div></aside></main>
+</section>
+<div id="pop" hidden></div><dialog id="dlg"></dialog><input type="file" id="file" hidden>
+<script>
+/* shape.js가 쓰는 화면 배율 */
+const V={s:1,x:0,y:0},dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+</script>
+<script src="shape.js"></script><script src="ink.js"></script><script src="sheet.js"></script><script src="config.js"></script><script src="store.js"></script><script src="pdf.js"></script><script src="sync.js"></script><script src="app.js"></script><script src="func.js"></script><script src="library.js"></script>
+</body>
+</html>

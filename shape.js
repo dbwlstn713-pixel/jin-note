@@ -1,0 +1,171 @@
+"use strict";
+/* 손으로 그린 점들을 도형·함수 곡선으로 알아본다. V.s는 화면 배율 */
+/* 도형 알아보기 */
+
+const off=(p,a,b)=>{const l=dist(a,b);return l?Math.abs((b[0]-a[0])*(a[1]-p[1])-(a[0]-p[0])*(b[1]-a[1]))/l:dist(p,a)};
+function rdp(p,e){
+  let m=0,j=0;const a=p[0],b=p[p.length-1];for(let i=1;i<p.length-1;i++){const d=off(p[i],a,b);if(d>m){m=d;j=i}}
+  return m>e?rdp(p.slice(0,j+1),e).slice(0,-1).concat(rdp(p.slice(j),e)):[a,b];
+}
+function even(p,n){                        // 같은 간격의 점 n개
+  let len=0;for(let i=1;i<p.length;i++)len+=dist(p[i-1],p[i]);
+  const o=[p[0].slice(0,2)],g=len/(n-1);let acc=0;
+  for(let i=1;i<p.length;i++){let a=p[i-1],d=dist(a,p[i]);while(d&&acc+d>=g&&o.length<n){const t=(g-acc)/d;a=[a[0]+(p[i][0]-a[0])*t,a[1]+(p[i][1]-a[1])*t];o.push(a);d=dist(a,p[i]);acc=0}acc+=d}
+  while(o.length<n)o.push(p[p.length-1].slice(0,2));return [o,len];
+}
+const SNAP=[0,30,45,60,90,120,135,150,180];
+function level(a,b,t=2.6){                 // 직선이 0·30·45·60·90도에 가까우면 그 각도에 딱 멈춘다
+  const x=b[0]-a[0],y=b[1]-a[1];if(!x&&!y)return b;let d=Math.atan2(-y,x)*57.29578;const g=d<0?d+180:d,s=SNAP.find(v=>Math.abs(v-g)<(v%90?t:3.4));if(s==null)return b;
+  const r=s/57.29578,u=[Math.cos(r),-Math.sin(r)],l=x*u[0]+y*u[1];return[s==90?a[0]:a[0]+u[0]*l,s%180?a[1]+u[1]*l:a[1]];
+}
+const incl=(a,b)=>{let d=Math.atan2(a[1]-b[1],b[0]-a[0])*57.29578;d=(d+360)%180;const s=SNAP.find(v=>Math.abs(v-d)<.02);return s==null?null:s%180};
+function levelAx(a,b){                       // 거의 수평·수직이면 맞춘다
+  const dx=b[0]-a[0],dy=b[1]-a[1];if(Math.abs(dy)<Math.abs(dx)*.06)return[b[0],a[1]];if(Math.abs(dx)<Math.abs(dy)*.06)return[a[0],b[1]];return b;
+}
+function ellipse(p,r){
+  const c=Math.cos(r),s=Math.sin(r),q=p.map(a=>[a[0]*c+a[1]*s,-a[0]*s+a[1]*c]),X=q.map(a=>a[0]),Y=q.map(a=>a[1]);
+  const x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),mx=(x0+x1)/2,my=(y0+y1)/2;let rx=(x1-x0)/2,ry=(y1-y0)/2;
+  const err=q.reduce((t,a)=>t+Math.abs(Math.hypot((a[0]-mx)/rx,(a[1]-my)/ry)-1),0)/q.length;
+  if(Math.abs(rx-ry)<.16*Math.max(rx,ry))rx=ry=(rx+ry)/2;
+  return{err,k:{k:'ell',x:mx*c-my*s,y:mx*s+my*c,rx,ry,r}};
+}
+const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+function hull(p){
+  const q=[...p].sort((a,b)=>a[0]-b[0]||a[1]-b[1]),half=l=>{const h=[];for(const a of l){while(h.length>1&&cross(h[h.length-2],h[h.length-1],a)<=0)h.pop();h.push(a)}h.pop();return h};
+  return half(q).concat(half(q.reverse()));
+}
+function biggest(h,n){                     // 둘레 점 가운데 넓이가 가장 큰 삼각형·사각형
+  const N=h.length;let best=0,o=null;if(N<n)return null;
+  if(n==3){for(let a=0;a<N;a++)for(let b=a+1;b<N;b++)for(let c=b+1;c<N;c++){const v=cross(h[a],h[b],h[c]);if(v>best){best=v;o=[h[a],h[b],h[c]]}}return o}
+  for(let a=0;a<N;a++)for(let c=a+2;c<N;c++){
+    let u=0,v=0,x=-1,y=-1;for(let b=a+1;b<c;b++){const t=cross(h[a],h[b],h[c]);if(t>u){u=t;x=b}}for(let d=c+1;d<N+a;d++){const t=cross(h[a],h[c],h[d%N]);if(t>v){v=t;y=d%N}}
+    if(x>=0&&y>=0&&u+v>best){best=u+v;o=[h[a],h[x],h[c],h[y]]}
+  }
+  return o;
+}
+const near=(q,a,b)=>{const x=b[0]-a[0],y=b[1]-a[1],l=x*x+y*y,t=l?Math.max(0,Math.min(1,((q[0]-a[0])*x+(q[1]-a[1])*y)/l)):0;return Math.hypot(q[0]-a[0]-x*t,q[1]-a[1]-y*t)};
+const miss=(p,c)=>p.reduce((t,q)=>{let m=1e9;for(let i=0;i<c.length;i++)m=Math.min(m,near(q,c[i],c[(i+1)%c.length]));return t+m},0)/p.length;
+function refit(p,c){                       // 변마다 가까운 점들로 직선을 다시 맞추고, 만나는 곳을 꼭짓점으로
+  const n=c.length,G=c.map(()=>[]);
+  for(const q of p){let m=1e9,b=0;for(let i=0;i<n;i++){const d=near(q,c[i],c[(i+1)%n]);if(d<m){m=d;b=i}}const A=c[b],Z=c[(b+1)%n],l=dist(A,Z),t=((q[0]-A[0])*(Z[0]-A[0])+(q[1]-A[1])*(Z[1]-A[1]))/l/l;if(t>.14&&t<.86)G[b].push(q)}
+  const Ls=G.map((g,i)=>{
+    const A=c[i],Z=c[(i+1)%n];if(g.length<4)return[A,[Z[0]-A[0],Z[1]-A[1]]];
+    const mx=g.reduce((t,q)=>t+q[0],0)/g.length,my=g.reduce((t,q)=>t+q[1],0)/g.length;let a=0,b=0,d=0;for(const q of g){const x=q[0]-mx,y=q[1]-my;a+=x*x;b+=y*y;d+=x*y}
+    const r=Math.atan2(2*d,a-b)/2;return[[mx,my],[Math.cos(r),Math.sin(r)]];
+  });
+  return c.map((q,i)=>{const[A,u]=Ls[(i+n-1)%n],[Z,v]=Ls[i],d=u[0]*v[1]-u[1]*v[0];if(Math.abs(d)<.15*Math.hypot(...u)*Math.hypot(...v))return q;const t=((Z[0]-A[0])*v[1]-(Z[1]-A[1])*v[0])/d,o=[A[0]+u[0]*t,A[1]+u[1]*t];return dist(o,q)<.3*Math.max(dist(c[0],c[2]),dist(c[1],c[n-1]))?o:q});
+}
+const flat=c=>{const l=c.map((q,i)=>dist(q,c[(i+1)%4])),t=l.reduce((a,b)=>a+b);return l.some(v=>v<.09*t)||c.some((q,i)=>{const u=c[(i+3)%4],v=c[(i+1)%4];return((u[0]-q[0])*(v[0]-q[0])+(u[1]-q[1])*(v[1]-q[1]))/dist(u,q)/dist(v,q)<-.87})};   // 거의 펴진 모서리가 있으면 사각형이 아니다
+function tidy(p,c){                        // 직사각형·정사각형으로 다듬기, 밑변 수평
+  if(c.length==4){
+    const E=c.map((q,i)=>Math.atan2(c[(i+1)%4][1]-q[1],c[(i+1)%4][0]-q[0])*57.2958),turn=E.map((e,i)=>{let d=Math.abs(E[(i+1)%4]-e)%360;return d>180?360-d:d});
+    if(turn.every(t=>Math.abs(t-90)<17)){
+      let r=0,w=0;c.forEach((q,i)=>{const l=dist(q,c[(i+1)%4]),e=E[i]-90*Math.round(E[i]/90);r+=e*l;w+=l});r/=w;if(Math.abs(r)<9)r=0;r/=57.2958;
+      const C=Math.cos(r),Z=Math.sin(r),t=c.map(a=>[a[0]*C+a[1]*Z,-a[0]*Z+a[1]*C]),X=t.map(a=>a[0]).sort((a,b)=>a-b),Y=t.map(a=>a[1]).sort((a,b)=>a-b);
+      let x0=(X[0]+X[1])/2,x1=(X[2]+X[3])/2,y0=(Y[0]+Y[1])/2,y1=(Y[2]+Y[3])/2;const u=x1-x0,v=y1-y0,m=(u+v)/2;if(Math.abs(u-v)<.09*m){const a=(x0+x1)/2,b=(y0+y1)/2;x0=a-m/2;x1=a+m/2;y0=b-m/2;y1=b+m/2}
+      return[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(a=>[a[0]*C-a[1]*Z,a[0]*Z+a[1]*C]);
+    }
+  }
+  const o=c.map(q=>[...q]);o.forEach((q,i)=>{const z=o[(i+1)%o.length],dx=Math.abs(z[0]-q[0]),dy=Math.abs(z[1]-q[1]);if(dy<dx*.09)q[1]=z[1]=(q[1]+z[1])/2;else if(dx<dy*.09)q[0]=z[0]=(q[0]+z[0])/2});return o;
+}
+function guess(raw){
+  let e=raw.length-1;const last=raw[e],r0=Math.min(11/V.s,.12*dist(raw[0],last)||11/V.s);while(e>2&&dist(raw[e-1],last)<r0)e--;raw=raw.slice(0,e+1);   // 멈춰서 떨린 끝을 뺀다
+  if(raw.length<3)return null;
+  let[p,len]=even(raw,72);p=p.map((q,i)=>i&&i<71?[(p[i-1][0]+2*q[0]+p[i+1][0])/4,(p[i-1][1]+2*q[1]+p[i+1][1])/4]:q);
+  const a=p[0],b=p[71],X=p.map(q=>q[0]),Y=p.map(q=>q[1]),w=Math.max(...X)-Math.min(...X),h=Math.max(...Y)-Math.min(...Y),D=Math.hypot(w,h);
+  if(D*V.s<16)return null;
+  const gap=dist(a,b),far=p.map(q=>off(q,a,b)).sort((x,y)=>x-y),dev=far[71];
+  // 직선을 가장 먼저: 떨림을 고르고 양 끝의 작은 꺾임을 뺀 뒤, 휜 정도가 길이의 12%보다 작으면 모두 직선
+  {let t=p;for(let n=0;n<6;n++)t=t.map((q,i)=>i&&i<71?[(t[i-1][0]+2*q[0]+t[i+1][0])/4,(t[i-1][1]+2*q[1]+t[i+1][1])/4]:q);const u=t[5],v=t[66],c=dist(u,v);let l=0;for(let i=6;i<67;i++)l+=dist(t[i-1],t[i]);
+    const e=t.slice(5,67).map(q=>((v[0]-u[0])*(u[1]-q[1])-(u[0]-q[0])*(v[1]-u[1]))/(c||1)),hi=Math.max(0,...e),lo=Math.min(0,...e);if(c>.88*l&&hi-lo<.125*c&&gap>.8*c&&Math.max(...p.map(q=>off(q,a,b)))<.15*gap)return{k:'line',p:[a,level(a,b,2)]}}
+  const rms=f=>Math.sqrt(p.reduce((t,q)=>t+f(q)**2,0)/72),x0=Math.min(...X),x1=Math.max(...X),o=[];
+  let back=0;for(let i=1;i<72;i++)back+=Math.max(0,(X[i-1]-X[i])*Math.sign(b[0]-a[0]));
+  let t=p;for(let n=0;n<14;n++)t=t.map((q,i)=>i&&i<71?[(t[i-1][0]+2*q[0]+t[i+1][0])/4,(t[i-1][1]+2*q[1]+t[i+1][1])/4]:q);
+  if(x1-x0>.1*D&&back<.06*(x1-x0)){
+    const m=(x0+x1)/2,g=(x1-x0)/2,want=turns(t.map(q=>q[1]),.022*D),add=(z,B)=>{
+      const f=poly(p,B,m,g);if(!f)return;const P=Array.from({length:121},(_,i)=>{const x=x0+(x1-x0)*i/120;return[x,f(x)]}),yy=P.map(q=>q[1]);
+      if(turns(yy,.022*D)!=want)return;if(turns(yy,.004*D)>want)z*=1.6;
+      const r=rms(q=>(f(q[0])-q[1])/Math.hypot(1,(f(q[0]+g*.01)-f(q[0]-g*.01))/(g*.02)));o.push([r*z,r,{k:'curve',p:P}]);
+    },U=u=>u,S2=u=>u*u,S3=u=>u*u*u,S4=u=>u*u*u*u;
+    add(1,[U,S2]);add(1.3,[U,S2,S3]);add(1.6,[U,S2,S3,S4]);
+    if(!want)for(const k of[1,1.5,2,2.7,3.5,4.5,6])for(const d of[1,-1]){add(1.15,[u=>Math.exp(k*d*u)]);add(1.15,[u=>Math.log(1+d*u+3*Math.exp(-k))])}
+    if(want>1)for(let k=want*1.2;k<want*2.2;k+=.12)add(1.35,[u=>Math.sin(k*u),u=>Math.cos(k*u)]);
+    o.sort((a,b)=>a[0]-b[0]);
+  }
+  // 시작과 끝이 엇갈려 지나갔으면 만나는 곳에서 자른다
+  let i0=0,i1=71,m=gap;for(let i=0;i<14;i++)for(let j=52;j<72;j++){const d=dist(p[i],p[j])+.004*D*(i+71-j);if(d<m){m=d;i0=i;i1=j}}
+  if(m<.3*D&&!(m>.1*D&&o[0]&&o[0][1]<.024*D)){
+    const q=even(p.slice(i0,i1+1),72)[0],H=hull(q),E0=ellipse(q,0),mx=q.reduce((t,v)=>t+v[0],0)/72,my=q.reduce((t,v)=>t+v[1],0)/72;
+    let sxx=0,syy=0,sxy=0;for(const v of q){const x=v[0]-mx,y=v[1]-my;sxx+=x*x;syy+=y*y;sxy+=x*y}
+    const E1=ellipse(q,Math.atan2(2*sxy,sxx-syy)/2),ring=k=>{const o=[];for(let i=0;i<48;i++){const t=i*Math.PI/24,x=k.rx*Math.cos(t),y=k.ry*Math.sin(t);o.push([k.x+x*Math.cos(k.r)-y*Math.sin(k.r),k.y+x*Math.sin(k.r)+y*Math.cos(k.r)])}return o};
+    const m0=miss(q,ring(E0.k)),m1=miss(q,ring(E1.k)),ell=m1<m0*.8?[m1,E1.k]:[m0,E0.k],c=[[ell[0],ell[1]]];
+    for(const n of[3,4]){let g=biggest(H,n);if(!g)continue;g=refit(q,g);if(n==4&&flat(g))continue;const f=miss(q,g);c.push([f*(n==4?1.45:1),{k:'poly',z:1,p:tidy(q,g)}])}
+    c.sort((a,b)=>a[0]-b[0]);if(c[0][0]<.06*D)return c[0][1];
+    const s=rdp(q.slice(0,-1),.07*D);return s.length<8?{k:'poly',z:1,p:s}:null;
+  }
+  const c=rdp(p,.06*D),bent=rms(q=>{let m=1e9;for(let i=1;i<c.length;i++)m=Math.min(m,near(q,c[i-1],c[i]));return m});
+  const ok=o[0]&&o[0][1]<.024*D?o[0]:null;
+  if(c.length>2&&c.length<5&&sharp(c,p)&&bent<.02*D&&(!ok||bent<ok[1]*1.15))return{k:'poly',p:c.map((q,i)=>i?levelAx(c[i-1],q):q)};
+  if(ok)return ok[2];
+  return{k:'curve',p:t};
+}
+const bend=(a,b)=>{const d=Math.atan2(a[0]*b[1]-a[1]*b[0],a[0]*b[0]+a[1]*b[1]);return Math.abs(d)};
+const sharp=(c,p)=>c.slice(1,-1).every((q,n)=>{   // 방향이 모서리 둘레 짧은 곳에서 거의 다 바뀌어야 꺾은 것
+  const i=p.indexOf(q),v=(a,b)=>[p[b][0]-p[a][0],p[b][1]-p[a][1]],t=bend([q[0]-c[n][0],q[1]-c[n][1]],[c[n+2][0]-q[0],c[n+2][1]-q[1]]);
+  return i>7&&i<64&&t>.6&&bend(v(Math.max(0,i-9),i-3),v(i+3,Math.min(71,i+9)))>.72*t;
+});
+function turns(y,e){                       // 올라가다 내려가는 곳의 수(e보다 작은 흔들림은 세지 않음)
+  let hi=y[0],lo=y[0],d=0,n=0;for(const v of y){if(d>=0){if(v>hi)hi=v;else if(hi-v>e){if(d)n++;d=-1;lo=v}}if(d<=0){if(v<lo)lo=v;else if(v-lo>e){if(d)n++;d=1;hi=v}}}return n;
+}
+function poly(p,F,m,g){                     // 최소제곱: y = 상수 + Σ kᵢ·Fᵢ(u), u는 −1~1
+  const n=F.length,A=Array.from({length:n+1},()=>Array(n+2).fill(0));
+  for(const q of p){const u=(q[0]-m)/g,w=[1,...F.map(f=>f(u))];for(let i=0;i<=n;i++){for(let j=0;j<=n;j++)A[i][j]+=w[i]*w[j];A[i][n+1]+=w[i]*q[1]}}
+  for(let i=0;i<=n;i++){let r=i;for(let j=i+1;j<=n;j++)if(Math.abs(A[j][i])>Math.abs(A[r][i]))r=j;[A[i],A[r]]=[A[r],A[i]];if(Math.abs(A[i][i])<1e-9)return null;for(let j=0;j<=n;j++)if(j!=i){const f=A[j][i]/A[i][i];for(let l=i;l<=n+1;l++)A[j][l]-=f*A[i][l]}}
+  const k=A.map((r,i)=>r[n+1]/r[i]);return x=>{const u=(x-m)/g;return F.reduce((t,f,i)=>t+k[i+1]*f(u),k[0])};
+}
+function centre(k){if(k.k=='ell')return[k.x,k.y];const X=k.p.map(q=>q[0]),Y=k.p.map(q=>q[1]);return[(Math.min(...X)+Math.max(...X))/2,(Math.min(...Y)+Math.max(...Y))/2]}
+function pull(k,from,to){                  // 멈춘 뒤 끌기
+  if(k.k=='line')return{...k,p:[k.p[0],level(k.p[0],to)]};
+  const c=centre(k),u=[from[0]-c[0],from[1]-c[1]],v=[to[0]-c[0],to[1]-c[1]],z=Math.hypot(...v)/(Math.hypot(...u)||1);
+  let r=Math.atan2(v[1],v[0])-Math.atan2(u[1],u[0]);r=Math.atan2(Math.sin(r),Math.cos(r));if(Math.abs(r)<.1||k.k=='curve'||k.k=='ell'&&k.rx==k.ry)r=0;
+  const C=Math.cos(r)*z,Z=Math.sin(r)*z;
+  return k.k=='ell'?{...k,rx:k.rx*z,ry:k.ry*z,r:k.r+r}:{...k,p:k.p.map(q=>{const x=q[0]-c[0],y=q[1]-c[1];return[c[0]+x*C-y*Z,c[1]+x*Z+y*C]})};
+}
+
+
+/* 조절점 */
+const mixp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+const SC=new WeakMap();
+function belly(p){                          // 한쪽으로만 휜 곡선은 가장 많이 휜 곳, 아니면 가운데
+  const n=p.length,a=p[0],b=p[n-1],l=dist(a,b)||1,e=p.map(q=>((b[0]-a[0])*(q[1]-a[1])-(q[0]-a[0])*(b[1]-a[1]))/l),hi=Math.max(...e),lo=Math.min(...e);if(Math.min(hi,-lo)>.15*Math.max(hi,-lo))return(n-1)>>1;
+  return Math.max(Math.round(n*.12),Math.min(Math.round(n*.88),e.indexOf(hi>-lo?hi:lo)));
+}
+function stops(p){                          // 조절점: 양 끝과 봉우리·골. 봉우리가 없으면 가운데 하나 → {i:[번호], e:봉우리인지}
+  if(SC.has(p))return SC.get(p);
+  const n=p.length,X=p.map(q=>q[0]),Y=p.map(q=>q[1]),D=Math.hypot(Math.max(...X)-Math.min(...X),Math.max(...Y)-Math.min(...Y)),a=[];let back=0,hi=0,lo=0,d=0;
+  for(let i=1;i<n;i++)back+=Math.max(0,(X[i-1]-X[i])*Math.sign(X[n-1]-X[0]||1));
+  if(back<.04*D)for(let i=1;i<n;i++){if(d>=0){if(Y[i]>Y[hi])hi=i;else if(Y[hi]-Y[i]>.006*D){if(d)a.push(hi);d=-1;lo=i}}if(d<=0){if(Y[i]<Y[lo])lo=i;else if(Y[i]-Y[lo]>.006*D){if(d)a.push(lo);d=1;hi=i}}}
+  const r=a.length&&a.length<7?{i:[0,...a,n-1],e:true}:{i:[0,belly(p),n-1],e:false};SC.set(p,r);return r;
+}
+function knobs(k){
+  if(k.k=='ell'){const C=Math.cos(k.r),Z=Math.sin(k.r);return[[k.rx,0],[0,k.ry],[-k.rx,0],[0,-k.ry]].map(([x,y])=>[k.x+x*C-y*Z,k.y+x*Z+y*C])}
+  if(k.k=='line')return[k.p[0],mixp(k.p[0],k.p[1],.5),k.p[1]];
+  if(k.k=='curve')return stops(k.p).i.map(i=>k.p[i]);return k.p;
+}
+function turnKnob(k,n,q){                   // n번째 조절점을 q로
+  if(k.k=='ell'){const x=(q[0]-k.x)*Math.cos(k.r)+(q[1]-k.y)*Math.sin(k.r),y=-(q[0]-k.x)*Math.sin(k.r)+(q[1]-k.y)*Math.cos(k.r);return n%2?{...k,ry:Math.max(3,Math.abs(y))}:{...k,rx:Math.max(3,Math.abs(x))}}
+  if(k.k=='line'){
+    if(n!=1)return{...k,p:n?[k.p[0],level(k.p[0],q)]:[level(k.p[1],q),k.p[1]]};
+    const[a,b]=k.p;if(off(q,a,b)<9/V.s)return k;const m=mixp(a,b,.5),d=[(q[0]-m[0])*2,(q[1]-m[1])*2],c=[m[0]+d[0],m[1]+d[1]];   // 가운데를 끌면 포물선처럼 휜다
+    return{k:'curve',p:Array.from({length:81},(_,i)=>{const t=i/80;return mixp(mixp(a,c,t),mixp(c,b,t),t)})};
+  }
+  if(k.k!='curve')return{...k,p:k.p.map((v,i)=>i==n?q:v)};
+  const{i:I,e}=stops(k.p),O=I.map(i=>k.p[i]);if(I.length==3&&n==1&&off(q,O[0],O[2])<9/V.s)return{k:'line',p:[O[0],O[2]]};   // 직선에 가까워지면 탁 멈춘다
+  const Q=O.map((v,i)=>i==n?q:v);
+  if(e){                                     // 봉우리와 골 사이는 모양 그대로 늘이고 줄인다 → 곡선이 뭉개지지 않는다
+    const go=(v,a,b,c,d)=>Math.abs(b-a)<1e-3?c:c+(v-a)*(d-c)/(b-a);let j=0;
+    return{...k,p:k.p.map((v,i)=>{while(j<I.length-2&&i>I[j+1])j++;const A=O[j],B=O[j+1],C=Q[j],D=Q[j+1],t=(i-I[j])/(I[j+1]-I[j]);return[Math.abs(B[0]-A[0])<1e-3?C[0]+(D[0]-C[0])*t:go(v[0],A[0],B[0],C[0],D[0]),Math.abs(B[1]-A[1])<1e-3?C[1]+(D[1]-C[1])*t:go(v[1],A[1],B[1],C[1],D[1])]})};
+  }
+  const N=k.p.length-1,m=I[1]/N,dx=q[0]-O[n][0],dy=q[1]-O[n][1];   // 한 방향으로 휜 곡선: 가운데는 휨만, 끝은 끝만
+  return{...k,p:k.p.map((v,i)=>{const t=i/N,w=n==1?1-((t-m)/(t<m?m:1-m))**2:n?t:1-t;return[v[0]+dx*w,v[1]+dy*w]})};
+}
