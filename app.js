@@ -16,17 +16,17 @@ const layout=()=>{let y=0;Y=P.map(p=>{const t=y;y+=p.h+GAP;return t});Y.end=y-GA
 const pageAt=y=>{let a=0,b=P.length-1;while(a<b){const m=(a+b+1)>>1;Y[m]-GAP/2<=y?a=m:b=m-1}return a};
 const loading=new Set,ready=i=>IT.has(P[i].id),items=i=>{const d=P[i]?.id;if(d&&!IT.has(d)&&!loading.has(d)){loading.add(d);DB.get('pages',d).then(v=>{loading.delete(d);if(!IT.has(d))IT.set(d,v||[]);soon()}).catch(()=>loading.delete(d))}return IT.get(d)||[]};
 const loadAll=async L=>{await Promise.all(L.map(async p=>{if(!IT.has(p.id))IT.set(p.id,await DB.get('pages',p.id)||[])}))};
-const dirty=new Set;let dT,metaDirty=false,saveErr=false;
+const dirty=new Set;let dT,metaDirty=false,viewDirty=false,edited=false,saveErr=false;   // viewDirty: 보던 자리만 바뀜(고친 날짜를 바꾸지 않는다)
 function touch(pid){if(pid){dirty.add(pid);snaps.delete(pid)}metaDirty=true;clearTimeout(dT);dT=setTimeout(flush,350)}
 /* 페이지마다 필기한 날짜(n.wd)를 남긴다: 나중에 기간을 정해 손풀이를 찾을 때 쓴다 */
 const today=()=>{const d=new Date;return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 async function flush(){
   if(!N)return;const n=N,D=[...dirty];dirty.clear();clearTimeout(dT);
   try{for(const d of D){const v=IT.get(d)||[];await DB.put('pages',d,v);n.cnt[d]=v.length;const k=today(),w=(n.wd=n.wd||{})[d]=n.wd[d]||[];if(!w.includes(k))w.push(k);const t=v.filter(s=>s.t=='txt').map(s=>s.x).join(' ');if(t)n.txt[d]=t;else delete n.txt[d]}
-    if(metaDirty||D.length){metaDirty=false;n.m=Date.now();n.pages=P;await DB.put('notes',n.id,n);odSoon()}saveErr=false}
+    if(metaDirty||D.length){metaDirty=viewDirty=false;edited=true;n.m=Date.now();n.pages=P;await DB.put('notes',n.id,n);odSoon()}else if(viewDirty){viewDirty=false;n.pages=P;await DB.put('notes',n.id,n)}saveErr=false}
   catch(e){D.forEach(d=>dirty.add(d));if(!saveErr)say('저장하지 못했습니다. 저장 공간을 확인하고 노트를 내보내 두세요.',6000);saveErr=true}
 }
-addEventListener('visibilitychange',()=>{if(document.hidden){if(N)N.view={...V,w:W};metaDirty=metaDirty||!!N;flush()}});addEventListener('pagehide',()=>flush());
+addEventListener('visibilitychange',()=>{if(document.hidden){if(N)N.view={...V,w:W};viewDirty=!!N;flush()}});addEventListener('pagehide',()=>flush());
 let mT;function say(t,ms=2200){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(mT);mT=setTimeout(()=>$('msg').hidden=true,ms)}
 /* 되돌리기 */
 function change(ch,rec=true){                 // ch: [[pid, 새 항목들]…]
@@ -55,7 +55,7 @@ async function bgNext(){
 /* 그리기 */
 function paper(c,p){
   c.fillStyle=p.paper?.c||'#fff';c.fillRect(0,0,PW,p.h);
-  if(p.pdf){const g=bgs.get(bgKey(p));if(g?.c)c.drawImage(g.c,0,0,PW,p.h);else{c.fillStyle='#8b84a8';c.font='22px sans-serif';c.fillText(g?.bad?'이 페이지를 그리지 못했습니다':'불러오는 중…',40,60)}}
+  if(p.pdf){const g=bgs.get(bgKey(p));if(g?.c)c.drawImage(g.c,0,0,PW,p.h);else{c.fillStyle='#888';c.font='22px sans-serif';c.fillText(g?.bad?'이 페이지를 그리지 못했습니다':'불러오는 중…',40,60)}}
   else sheet(c,p);
 }
 function drawPage(c,i,view){
