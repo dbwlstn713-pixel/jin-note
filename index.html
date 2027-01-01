@@ -15,8 +15,9 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<nav id="tabs" hidden aria-label="열어 둔 노트"></nav>
 <section id="lib">
-<header><button id="tog" aria-label="폴더 목록 보이기·숨기기" aria-controls="chips"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14"/></svg></button><h1>진 <b>노트</b></h1><button class="main" id="openPdf">PDF 열기</button><button id="newNote">새 노트</button><button id="od" hidden></button><button id="libMore" aria-label="더 보기">⋯</button></header>
+<header><button id="tog" aria-label="폴더 목록 보이기·숨기기" aria-controls="chips"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14"/></svg></button><h1>진 <b>노트</b></h1><button class="main" id="openPdf">PDF 열기</button><button id="newNote">새 노트</button><button id="od" hidden></button><button id="upd" hidden>새 버전으로 바꾸기</button><button id="libMore" aria-label="더 보기">⋯</button></header>
 <div id="libw"><nav id="chips" role="tree" aria-label="폴더"></nav><div id="libm"><div class="find"><input id="q" type="search" placeholder="노트 이름, 글상자, PDF 글자 찾기" aria-label="찾기"><select id="sort" aria-label="정렬"><option value="m">고친 날짜</option><option value="c">만든 날짜</option><option value="t">이름</option></select></div>
 <nav id="crumb" hidden aria-label="폴더 위치"></nav><div id="list"></div></div></div>
 </section>
@@ -24,14 +25,14 @@
 <div id="bar"></div><div id="fav"></div><div id="tbar" hidden></div>
 <main id="desk"><canvas id="base"></canvas><canvas id="live"></canvas><canvas id="tail"></canvas><canvas id="knob"></canvas><canvas id="fx"></canvas>
 <textarea id="tx" hidden aria-label="글상자"></textarea><div id="ruler" hidden><button id="deg">0°</button></div>
-<button id="pg"></button><button id="ods" hidden aria-live="polite"></button><div id="menu" hidden></div><div id="msg" hidden></div>
+<button id="pg"></button><button id="upd2" hidden>새 버전 · 눌러서 바꾸기</button><button id="ods" hidden aria-live="polite"></button><div id="menu" hidden></div><div id="msg" hidden></div>
 <aside id="pages" hidden><div class="seg" id="pf"></div><div id="thumbs"></div><div id="pact"></div></aside></main>
 </section>
-<div id="pop" hidden></div><dialog id="dlg"></dialog><input type="file" id="file" hidden>
+<div id="pop" hidden></div><div id="ghost" hidden></div><dialog id="dlg"></dialog><input type="file" id="file" hidden>
 <script>
 /* shape.js가 쓰는 화면 배율 */
 const V={s:1,x:0,y:0},dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 </script>
-<script src="shape.js"></script><script src="ink.js"></script><script src="sheet.js"></script><script src="config.js"></script><script src="store.js"></script><script src="pdf.js"></script><script src="sync.js"></script><script src="app.js"></script><script src="func.js"></script><script src="library.js"></script>
+<script src="shape.js"></script><script src="ink.js"></script><script src="sheet.js"></script><script src="ver.js"></script><script src="config.js"></script><script src="store.js"></script><script src="pdf.js"></script><script src="bgwork.js"></script><script src="sync.js"></script><script src="app.js"></script><script src="func.js"></script><script src="library.js"></script>
 </body>
 </html>

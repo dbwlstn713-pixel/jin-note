@@ -14,7 +14,7 @@ const world=c=>c.setTransform(V.s*dpr,0,0,V.s*dpr,V.x*dpr,V.y*dpr),wipe=c=>{c.se
 let N=null,P=[],Y=[],IT=new Map(),undoL=[],redoL=[],sel=null,clip=null,hide=null;
 const layout=()=>{let y=0;Y=P.map(p=>{const t=y;y+=p.h+GAP;return t});Y.end=y-GAP};
 const pageAt=y=>{let a=0,b=P.length-1;while(a<b){const m=(a+b+1)>>1;Y[m]-GAP/2<=y?a=m:b=m-1}return a};
-const loading=new Set,ready=i=>IT.has(P[i].id),items=i=>{const d=P[i]?.id;if(d&&!IT.has(d)&&!loading.has(d)){loading.add(d);DB.get('pages',d).then(v=>{loading.delete(d);if(!IT.has(d))IT.set(d,v||[]);soon()}).catch(()=>loading.delete(d))}return IT.get(d)||[]};
+const loading=new Set,ready=i=>IT.has(P[i].id),items=i=>{if(N?.lz)return[];const d=P[i]?.id;if(d&&!IT.has(d)&&!loading.has(d)){loading.add(d);DB.get('pages',d).then(v=>{loading.delete(d);if(!IT.has(d))IT.set(d,v||[]);soon()}).catch(()=>loading.delete(d))}return IT.get(d)||[]};
 const loadAll=async L=>{await Promise.all(L.map(async p=>{if(!IT.has(p.id))IT.set(p.id,await DB.get('pages',p.id)||[])}))};
 const dirty=new Set;let dT,metaDirty=false,viewDirty=false,edited=false,saveErr=false;   // viewDirty: 보던 자리만 바뀜(고친 날짜를 바꾸지 않는다)
 function touch(pid){if(pid){dirty.add(pid);snaps.delete(pid)}metaDirty=true;clearTimeout(dT);dT=setTimeout(flush,350)}
@@ -30,9 +30,10 @@ addEventListener('visibilitychange',()=>{if(document.hidden){if(N)N.view={...V,w
 let mT;function say(t,ms=2200){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(mT);mT=setTimeout(()=>$('msg').hidden=true,ms)}
 /* 되돌리기 */
 function change(ch,rec=true){                 // ch: [[pid, 새 항목들]…]
+  if(N?.lz)return;                           // 필기를 아직 받는 중
   const e=ch.map(([d,a])=>({d,b:IT.get(d)||[],a}));for(const c of e){IT.set(c.d,c.a);touch(c.d)}if(rec){undoL.push({ch:e});if(undoL.length>300)undoL.shift();redoL=[]}btns();
 }
-function repage(n,rec=true){if(rec){undoL.push({pg:[P,n]});redoL=[]}P=n;layout();touch();btns();keep();soon();if(!$('pages').hidden)thumbs()}
+function repage(n,rec=true){if(N?.lz)return;if(rec){undoL.push({pg:[P,n]});redoL=[]}P=n;layout();touch();btns();keep();soon();if(!$('pages').hidden)thumbs()}
 function step(f,t){
   if(cur||!f.length)return;unsel();const e=f.pop();t.push(e);const back=f==undoL;
   if(e.ch){for(const c of e.ch){IT.set(c.d,back?c.b:c.a);touch(c.d)}const i=P.findIndex(p=>p.id==e.ch[0].d);if(i>=0){const a=Y[i]*V.s+V.y,b=a+P[i].h*V.s;if(b<0||a>H)go(i)}}else{P=e.pg[back?0:1];layout();touch();keep();if(!$('pages').hidden)thumbs()}
@@ -43,19 +44,28 @@ const btns=()=>{if($('b-undo')){$('b-undo').disabled=!undoL.length;$('b-redo').d
 const imgs=new Map();const env={img(f){const m=imgs.get(f);if(m)return m.width?m:null;imgs.set(f,{});fileOf(f).then(b=>createImageBitmap(new Blob([b]))).then(i=>{imgs.set(f,i);snaps.clear();soon()}).catch(()=>{});return null}};
 const loadImgs=L=>Promise.all([...new Set(L.flat().filter(s=>s.t=='img').map(s=>s.f))].map(async f=>{if(!imgs.get(f)?.width)imgs.set(f,await createImageBitmap(new Blob([await fileOf(f)])))}));
 /* PDF 그림: 필요한 크기로, 보이는 페이지부터 */
-const bgs=new Map();let bgBusy=false;
+const bgs=new Map();
 const bgKey=p=>p.pdf.f+'/'+p.pdf.n+'/'+(p.rot||0),seen=()=>{const a=pageAt(-V.y/V.s),b=pageAt((H-V.y)/V.s);return[a,b]};
+/* 두 벌로 둔다: 작은 그림(lows)은 여러 쪽을 미리 그려 넘길 때 바로 보이고, 또렷한 그림(bgs)은 보이는 쪽만 이어서 그린다 */
+const lows=new Map(),LOW=900;let bgY=0,bgDir=1,bgRun2=0;
+const bgOf=p=>{const k=bgKey(p);return bgs.get(k)||lows.get(k)};
 async function bgNext(){
-  if(bgBusy||!N)return;const[a,b]=seen(),want=V.s*dpr*1000,lv=want<1100?1100:want<1900?1900:2800,o=[];for(let i=a;i<=b;i++)o.push([i,lv]);o.push([b+1,Math.min(lv,1900)],[a-1,Math.min(lv,1900)]);
-  for(const[i,w]of o){const p=P[i];if(!p||!p.pdf)continue;const k=bgKey(p),h=bgs.get(k);if(h&&(h.w>=w||h.bad))continue;
-    bgBusy=true;try{const c=await PDF.raster(p,w);bgs.delete(k);bgs.set(k,{w,c});snaps.delete(p.id)}catch(e){bgs.set(k,{w,bad:true});say(e.message||'PDF를 그리지 못했습니다',4000)}bgBusy=false;
-    const near=new Set;for(let j=a-1;j<=b+1;j++)if(P[j]?.pdf)near.add(bgKey(P[j]));for(const[q]of bgs)if(bgs.size>5&&!near.has(q)){const d=bgs.get(q).c;if(d)d.width=0;bgs.delete(q)}
-    soon();return bgNext()}
+  if(bgRun2>=2||!N)return;const[a,b]=seen(),want=V.s*dpr*1000,lv=[1100,1600,2200,2800].find(v=>v>=want*.93)||2800,o=[],mv=!!(g||glide||wT2);
+  if(Math.abs(V.y-bgY)>4){bgDir=V.y<bgY?1:-1;bgY=V.y}
+  const low=i=>o.push([i,LOW]),far=bgDir>0?[b+1,b+2,a-1,b+3]:[a-1,a-2,b+1,a-3];for(let i=a;i<=b;i++)low(i);low(far[0]);if(!mv)for(let i=a;i<=b;i++)o.push([i,lv]);far.slice(1).forEach(low);if(!mv)o.push([far[0],Math.min(lv,2200)]);
+  for(const[i,w]of o){const p=P[i];if(!p?.pdf)continue;const k=bgKey(p),h=bgs.get(k),key=k+'@'+w;if(h&&(h.bad||h.w>=w)||w==LOW&&lows.has(k)||bgIng.has(key))continue;
+    bgIng.add(key);bgRun2++;const nid=N.id;
+    PDF.raster(p,w,true).then(c=>{if(w==LOW){lows.set(k,{w,c});for(const[q,v]of lows)if(lows.size>14&&q!=k){v.c.width=0;lows.delete(q)}else break}else{const z=bgs.get(k);bgs.delete(k);bgs.set(k,{w,c});if(z?.c)z.c.width=0;snaps.delete(p.id)}if(!N)return;
+      const[x,y]=seen(),near=new Set;for(let j=x-1;j<=y+1;j++)if(P[j]?.pdf)near.add(bgKey(P[j]));for(const[q,v]of bgs)if(bgs.size>4&&!near.has(q)){if(v.c)v.c.width=0;bgs.delete(q)}})
+    .catch(e=>{if(N?.id==nid&&!/destroy|cancel/i.test(e.message)){bgs.set(k,{w,bad:true});say(e.message||'PDF를 그리지 못했습니다',4000)}})
+    .finally(()=>{bgIng.delete(key);bgRun2--;soon();bgNext()});
+    if(bgRun2>=2)return}
 }
+const bgIng=new Set;let wT2=0;
 /* 그리기 */
 function paper(c,p){
   c.fillStyle=p.paper?.c||'#fff';c.fillRect(0,0,PW,p.h);
-  if(p.pdf){const g=bgs.get(bgKey(p));if(g?.c)c.drawImage(g.c,0,0,PW,p.h);else{c.fillStyle='#888';c.font='22px sans-serif';c.fillText(g?.bad?'이 페이지를 그리지 못했습니다':'불러오는 중…',40,60)}}
+  if(p.pdf){const g=bgOf(p);if(g?.c)c.drawImage(g.c,0,0,PW,p.h);else{c.fillStyle='#888';c.font='22px sans-serif';c.fillText(g?.bad?'이 페이지를 그리지 못했습니다':'불러오는 중…',40,60)}}
   else sheet(c,p);
 }
 function drawPage(c,i,view){
@@ -69,10 +79,10 @@ function render(fast){
     const q=snaps.get(p.id);if(fast&&q)B.drawImage(q,0,0,PW,p.h);else if(fast&&items(i).length>120){B.save();paper(B,p);B.restore()}else{const t=-V.y/V.s-Y[i],l=-V.x/V.s;drawPage(B,i,[l,t,l+W/V.s,t+H/V.s])}
     B.restore();
   }
-  if(!fast){world(L);world(T);marks();bgNext();snapSoon();clearTimeout(vT);vT=setTimeout(()=>{if(N&&(N.view?.y!=V.y||N.view?.s!=V.s)){N.view={...V,w:W};DB.put('notes',N.id,N).catch(()=>{})}},900)}else wipe(K);
+  if(!fast){world(L);world(T);marks();bgNext();snapSoon();clearTimeout(vT);vT=setTimeout(()=>{if(N&&(N.view?.y!=V.y||N.view?.s!=V.s)){N.view={...V,w:W};DB.put('notes',N.id,N).catch(()=>{})}},900)}else{wipe(K);bgNext()}
   const n=pageAt((H/2-V.y)/V.s);if($('pg').n!=n||$('pg').t!=P.length){$('pg').n=n;$('pg').t=P.length;$('pg').textContent=`${n+1} / ${P.length}`}
 }
-let vT;let sR;const soon=()=>{if(!sR)sR=requestAnimationFrame(()=>{sR=0;if(!g&&!glide)render()})};
+let vT;let sR;const soon=()=>{if(!sR)sR=requestAnimationFrame(()=>{sR=0;render(!!(g||glide||wT2))})};
 const snaps=new Map();let nT;
 const snapSoon=()=>{clearTimeout(nT);nT=setTimeout(()=>{if(cur||g||glide||!N)return snapSoon();const[a,b]=seen();for(let i=a-1;i<=b+1;i++){const p=P[i];if(!p||snaps.has(p.id)||!ready(i))continue;const c=document.createElement('canvas'),z=Math.min(1.5,Math.sqrt(3.2e6/(PW*p.h)));c.width=PW*z;c.height=p.h*z;const x=c.getContext('2d');x.scale(z,z);drawPage(x,i);snaps.set(p.id,c);if(snaps.size>5){const k=snaps.keys().next().value;snaps.get(k).width=0;snaps.delete(k)}return snapSoon()}},260)};
 const zmin=()=>Math.min(.3,W/PW*.5);
@@ -276,9 +286,9 @@ function tapAt(c){                            // 손가락으로 톡: 테이프 
 }
 function longAt(e,x,y){const w=[(x-R0.left-V.x)/V.s,(y-R0.top-V.y)/V.s],i=pageAt(w[1]),q=loc(w,i);if(sel)unsel();press={i,q};F.clear();g=null;put([...(clip?.length?['paste']:[]),'text','all'],i,[q[0],q[1],q[0],q[1]])}
 desk.addEventListener('pointerdown',e=>{
-  if(e.target.closest('#pages,#menu,#pg,#tx,#deg'))return;if(!$('pop').hidden)shutPop();if(!$('tx').hidden)$('tx').blur();
+  if(e.target.closest('#pages,#menu,#pg,#tx,#deg,#upd2'))return;if(!$('pop').hidden)shutPop();if(!$('tx').hidden)$('tx').blur();
   e.preventDefault();rect();try{desk.setPointerCapture(e.pointerId)}catch{}if(glide){cancelAnimationFrame(glide);glide=0}
-  const finger=e.pointerType=='touch'&&!S.finger||S.tool=='hand'&&e.pointerType!='mouse'||S.tool=='hand';
+  const finger=N?.lz||e.pointerType=='touch'&&!S.finger||S.tool=='hand'&&e.pointerType!='mouse'||S.tool=='hand';
   if(sel&&!cur&&!sel.d&&!F.size&&(!finger||e.pointerType=='touch')&&grabSel(e))return;if(sel?.d)return finger&&0;
   if(finger&&!(S.tool=='laser'&&0)){if(cur||performance.now()-lastPen<350)return;F.set(e.pointerId,[e.clientX,e.clientY]);grab();clearTimeout(lp);if(F.size==1){const x=e.clientX,y=e.clientY;lp=setTimeout(()=>{if(g&&g.m<8&&F.size==1)longAt(e,x,y)},520)}return}
   if(e.pointerType=='touch'&&(F.size||cur)){if(cur&&cur.ty=='touch'){F.set(cur.id,cur.xy||[e.clientX,e.clientY]);drop()}F.set(e.pointerId,[e.clientX,e.clientY]);return grab()}
@@ -294,7 +304,7 @@ function up(e){
   if(cur&&e.pointerId==cur.id){clearTimeout(lp);ok?end(e):drop()}else if(F.delete(e.pointerId)){if(F.size){if(g?.sel&&sel?.M)return;grab()}else letgo()}
 }
 desk.addEventListener('pointerup',up);desk.addEventListener('pointercancel',up);
-let wT;desk.addEventListener('wheel',e=>{if(e.target.closest('#pages'))return;e.preventDefault();rect();const x=e.clientX-R0.left,y=e.clientY-R0.top;if(e.ctrlKey){const s=Math.min(8,Math.max(zmin(),V.s*Math.exp(-e.deltaY*.004))),z=s/V.s;V.x=x-(x-V.x)*z;V.y=y-(y-V.y)*z;V.s=s}else{V.x-=e.deltaX;V.y-=e.deltaY}keep();hideTx();$('menu').hidden=true;render(true);clearTimeout(wT);wT=setTimeout(()=>render(),90)},{passive:false});
+let wT;desk.addEventListener('wheel',e=>{if(e.target.closest('#pages'))return;e.preventDefault();rect();const x=e.clientX-R0.left,y=e.clientY-R0.top;if(e.ctrlKey){const s=Math.min(8,Math.max(zmin(),V.s*Math.exp(-e.deltaY*.004))),z=s/V.s;V.x=x-(x-V.x)*z;V.y=y-(y-V.y)*z;V.s=s}else{V.x-=e.deltaX;V.y-=e.deltaY}keep();hideTx();$('menu').hidden=true;render(true);clearTimeout(wT);wT2=1;wT=setTimeout(()=>{wT2=0;render()},90)},{passive:false});
 for(const n of['touchstart','touchmove'])desk.addEventListener(n,e=>{if(!e.target.closest('#pages,#menu,#pg,#tx,#deg'))e.preventDefault()},{passive:false});
 for(const n of['gesturestart','gesturechange'])document.addEventListener(n,e=>e.preventDefault());desk.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(!N||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||$('dlg').open)return;const m=e.ctrlKey||e.metaKey,k=e.key.toLowerCase(),c=n=>{e.preventDefault();$('menu').innerHTML=`<button data-m="${n}"></button>`;$('menu').firstChild.click()};

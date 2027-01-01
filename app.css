@@ -9,6 +9,11 @@ button.main{background:var(--fill);color:#fff;font-weight:700}button[aria-presse
 input,select{min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bar);padding:0 12px;width:100%}input[type=checkbox]{width:24px;min-height:24px;height:24px;accent-color:var(--red)}input[type=range]{padding:0;accent-color:var(--red)}input[type=color]{padding:3px;width:44px}
 svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin:auto}
 [hidden]{display:none!important}
+/* 위쪽 탭 */
+body{display:flex;flex-direction:column}body>section{flex:1;min-height:0}
+#tabs{flex:none;display:flex;align-items:flex-end;gap:3px;padding:6px 8px 0;background:light-dark(#e4e4e4,#000);overflow-x:auto;scrollbar-width:none;user-select:none}#tabs .thm{flex:none;min-width:42px;min-height:38px;padding:0;font-size:20px}#tabs .thm svg{width:21px;height:21px}#tabs .thm[aria-pressed=true]{background:var(--bar);color:var(--ink);border-radius:9px 9px 0 0}
+.tab{flex:0 1 210px;min-width:112px;display:flex;align-items:center;border-radius:9px 9px 0 0;color:var(--dim);background:light-dark(#d3d3d3,#1c1c1c)}.tab[aria-selected=true]{background:var(--bar);color:var(--ink);font-weight:700;box-shadow:inset 0 3px 0 var(--fill)}.tab .tt{flex:1;min-height:38px;padding:0 2px 0 12px;text-align:left;font-size:14px;font-weight:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tab .txx{flex:none;min-width:34px;min-height:38px;padding:0;font-size:19px;font-weight:400}@media(hover:hover){.tab .txx:hover{color:var(--red)}}
+#ghost{position:fixed;left:0;top:0;z-index:40;pointer-events:none;background:#111;color:#fff;border:1.5px solid #fff;border-radius:6px;padding:8px 14px;font-size:14px;font-weight:700;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#libw.drag,#libw.drag *{cursor:grabbing!important}.fd.over,#crumb .over{outline:3px solid var(--fill);outline-offset:-1px}
 /* 노트 목록 */
 #lib{height:100%;display:flex;flex-direction:column;background:var(--bar)}
 #lib header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:none;padding:16px max(20px,3vw) 12px;border-bottom:2px solid var(--ink)}#lib h1{font-size:34px;line-height:1.05;font-weight:300;letter-spacing:-.04em;margin:0 auto 0 0}#lib h1 b{font-weight:900}#newNote,#od{border:1.5px solid var(--ink)}
@@ -68,3 +73,5 @@ dialog.wide{width:min(720px,calc(100vw - 24px))}dialog h3{font-size:14px;margin:
 .fd{align-self:start;border:1.5px solid var(--ink);border-radius:6px;padding:14px;text-align:left;display:grid;gap:4px;align-content:center;min-height:112px}.fd svg{margin:0 0 4px;width:30px;height:30px}.fd b{font-size:16px;overflow-wrap:anywhere}.fd small{color:var(--dim);font-size:13px}
 #od[data-s=ok]{border-color:var(--line);color:var(--dim)}#od[data-s=login],#od[data-s=bad]{border-color:var(--red);color:var(--red);font-weight:700}
 dialog a.big{display:block;text-align:center;background:var(--fill);color:#fff;font-weight:700;padding:14px;border-radius:8px;text-decoration:none}dialog .num{font-size:28px;letter-spacing:.1em;color:var(--ink)}
+
+#upd{background:var(--fill);color:#fff;font-weight:700}#upd2{position:absolute;right:12px;top:12px;z-index:3;min-height:36px;font-size:15px;font-weight:700;background:var(--fill);color:#fff}

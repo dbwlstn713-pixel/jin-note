@@ -27,18 +27,28 @@ async function put1(blob,{id,dir,name,et,over}){
   const s=await G(base+'/createUploadSession',{method:'POST',headers:{'content-type':'application/json',...(et?{'if-match':et}:{})},body:JSON.stringify({item:id?{}:{[cb]:over?'replace':'rename'}})}),C=16*327680;
   for(let a=0;a<blob.size;){const z=Math.min(blob.size,a+C);let r,n=0;for(;;){try{r=await fetch(s.uploadUrl,{method:'PUT',headers:{'content-range':`bytes ${a}-${z-1}/${blob.size}`},body:blob.slice(a,z)})}catch(e){if(++n>4)throw e;await nap(1000*2**n);continue}if(r.status<500&&r.status!=429)break;if(++n>4)break;await nap(1000*2**n)}if(!r.ok)throw new OdErr(r.status);if(r.status!=202)return r.json();a=z}
 }
-async function down(id){const m=await G(item(id)+'?select=id,eTag,@microsoft.graph.downloadUrl'),r=await fetch(m['@microsoft.graph.downloadUrl']);if(!r.ok)throw new OdErr(r.status);return{b:await r.arrayBuffer(),et:m.eTag}}
+async function down(id){const m=await G((id[0]=='/'?id:item(id))+'?select=id,eTag,@microsoft.graph.downloadUrl'),r=await fetch(m['@microsoft.graph.downloadUrl']);if(!r.ok)throw new OdErr(r.status);return{b:await r.arrayBuffer(),et:m.eTag}}
 /* 파일 하나: 이 기기에 없으면 원드라이브에서 받는다 */
-async function fileOf(f){let b=await DB.get('files',f);if(b||!LINK||!OD.key())return b;const r=await OD.rec();let id=r.files[f];if(!id){try{id=(await G(`${item(r.data)}:/f-${f}`)).id}catch{return null}}say('원드라이브에서 받는 중…',600000);try{b=(await down(id)).b;r.files[f]=id;await DB.put('files',f,b);OD.keep()}finally{$('msg').hidden=true}return b}
+const farOf=new Map();                        // 받고 있는 파일(한 번만 받는다)
+async function farMeta(f){const r=await OD.rec();if(!r.data)await base(r);const s='?select=id,size,@microsoft.graph.downloadUrl';try{return await G((r.files[f]?item(r.files[f]):`${item(r.data)}:/f-${f}`)+s)}catch(e){if(e.s!=404)throw e;if(!r.files[f])return null;delete r.files[f];return farMeta(f)}}
+function farGet(f,m){if(!farOf.has(f))farOf.set(f,(async()=>{m=m||await farMeta(f);if(!m)return null;let q=await fetch(m['@microsoft.graph.downloadUrl']);if(!q.ok){m=await farMeta(f);q=await fetch(m['@microsoft.graph.downloadUrl']);if(!q.ok)throw new OdErr(q.status)}const b=await q.blob(),r=await OD.rec();await DB.put('files',f,b);r.files[f]=m.id;OD.keep();return b})().finally(()=>farOf.delete(f)));return farOf.get(f)}
+async function fileOf(f){const b=await DB.get('files',f);if(b||!LINK||!OD.key())return b;say('원드라이브에서 받는 중…',600000);try{return(await farGet(f))?.arrayBuffer()}catch(e){if(e.s==404)return null;throw e}finally{$('msg').hidden=true}}
+/* 교재를 조각으로 읽는 길: 이 기기에 있으면 거기서, 없으면 원드라이브에서 필요한 데만. 전체는 조금 뒤에 받아 둔다(인터넷 없이도 열리게) */
+async function fileSrc(f){
+  const b=await DB.raw('files',f),loc=b=>({size:b.size??b.byteLength,...((b.size??b.byteLength)<4e7?{all:async()=>b instanceof Blob?b.arrayBuffer():b}:{}),read:async(x,y)=>b instanceof Blob?b.slice(x,y).arrayBuffer():b.slice(x,y)});if(b){if(!(b instanceof Blob)&&b.byteLength>1e6)DB.put('files',f,b).catch(()=>{});return loc(b)}if(!LINK||!OD.key())return null;
+  let m=await farMeta(f),got=null;if(!m)return null;if(m.size<(self.FEW||6e6)){const x=await farGet(f,m);return{size:x.size,all:()=>x.arrayBuffer()}}setTimeout(()=>farGet(f,m).then(x=>got=x).catch(()=>{}),self.ODFAST?50:2500);
+  return{size:m.size,read:async(x,y)=>{if(got)return got.slice(x,y).arrayBuffer();let q=await fetch(m['@microsoft.graph.downloadUrl'],{headers:{range:`bytes=${x}-${y-1}`}});if(q.status==200){const a=await q.arrayBuffer();return a.slice(x,y)}if(q.status!=206){m=await farMeta(f);throw new OdErr(q.status)}return q.arrayBuffer()}};
+}
 /* 옮겨 온 노트(lz)는 목록만 먼저 받고, 필기(p-번호)는 처음 열 때 받는다 */
-async function inkOf(n){if(!n.lz)return;if(!LINK||!OD.key())throw new OdErr('link');const r=await OD.rec();await base(r);const x=await G(`${item(r.data)}:/p-${n.id}`),o=JSON.parse(new TextDecoder().decode((await down(x.id)).b));for(const k in o)await DB.put('pages',k,o[k]);delete n.lz;const m=await DB.get('notes',n.id);if(m){delete m.lz;await DB.put('notes',n.id,m)}}
+async function inkOf(n){if(!n.lz)return;if(!LINK||!OD.key())throw new OdErr('link');const r=await OD.rec();if(!r.data)await base(r);await bgRun('unpack',{buf:(await down(`${item(r.data)}:/p-${n.id}`)).b});delete n.lz;await DB.patch('notes',n.id,m=>{delete m.lz})}
+const imgRefs=async n=>{const o=new Set;for(const p of n.pages)if(n.cnt?.[p.id])for(const s of(N?.id==n.id&&IT.get(p.id))||await DB.get('pages',p.id)||[])if(s.t=='img')o.add(s.f);return o};
 const pdfName=n=>safe(n.t)+'.pdf',refs=async n=>{const P1={},fs=new Set;for(const p of n.pages){if(p.pdf)fs.add(p.pdf.f);const A=await DB.get('pages',p.id);if(A?.length){P1[p.id]=A;for(const s of A)if(s.t=='img')fs.add(s.f)}}return{P1,fs}};
 async function base(r){if(!r.root)r.root=(await G(ROOT)).id;const top=item(r.root);if(!r.data)r.data=await folder(top,DATA);for(const f of(await DB.get('kv','folders')||[]).sort((a,b)=>a.split('/').length-b.split('/').length))if(!r.fold[f]){const i=f.lastIndexOf('/'),up=i<0?r.root:r.fold[f.slice(0,i)]||r.root;r.fold[f]=await folder(item(up),safe(f.slice(i+1)));await OD.keep()}}
 async function pushNote(n,r,leave){
   const o=r.notes[n.id]=r.notes[n.id]||{};
   if(o.m!==n.m){                              // 필기 원본 먼저(작고 빠르다)
-    const m=n.m,{P1,fs}=await refs(n);for(const f of fs)if(!r.files[f]){const b=await DB.get('files',f);if(!b)continue;const x=await put1(new Blob([b]),{dir:r.data,name:'f-'+f,over:true});r.files[f]=x.id;await OD.keep()}
-    const{view,...note}=n,blob=new Blob([JSON.stringify({v:1,note,pages:P1,od:{pdf:o.pdf,name:o.name,dir:o.dir},ix:await DB.get('kv','ix-'+n.id)})],{type:'application/json'});let x;
+    const m=n.m,fs=new Set;for(const p of n.pages)if(p.pdf)fs.add(p.pdf.f);if(!n.lz)for(const s of await imgRefs(n))fs.add(s);for(const f of fs)if(!r.files[f]){const b=await DB.get('files',f);if(!b)continue;const x=await put1(new Blob([b]),{dir:r.data,name:'f-'+f,over:true});r.files[f]=x.id;await OD.keep()}
+    const{view,...note}=n,blob=await bgRun('pack',{note,od:{pdf:o.pdf,name:o.name,dir:o.dir}});OD.big=blob.size>1e6;let x;
     try{x=await put1(blob,{id:o.js,dir:r.data,name:`n-${n.id}.json`,et:o.et,over:true})}
     catch(e){if(e.s==412){await pullNote(n.id,o.js,r,true);x=await put1(blob,{id:o.js,dir:r.data,name:`n-${n.id}.json`,over:true})}else if(e.s==404){delete o.js;delete o.et;x=await put1(blob,{dir:r.data,name:`n-${n.id}.json`,over:true})}else throw e}
     o.js=x.id;o.et=x.eTag;o.m=m;await OD.keep();
@@ -49,8 +59,8 @@ async function pushNote(n,r,leave){
   if(o.pdf&&(o.name!=nm||o.dir!=dir)){try{const x=await G(item(o.pdf)+'?@microsoft.graph.conflictBehavior=rename',{method:'PATCH',...J({name:nm,parentReference:{id:dir}})});o.name=nm;o.dir=dir;await OD.keep()}catch(e){if(e.s!=404)throw e;delete o.pdf;delete o.pm}}
   if(n.lz){if(o.pm!==n.m){o.pm=n.m;await OD.keep()}return}
   if(o.pm!==n.m&&(leave||N?.id!=n.id)){
-    const m=n.m;await loadFor(n);const Q=r.mode=='ink'&&n.pages.some(p=>n.cnt[p.id])?n.pages.filter(p=>n.cnt[p.id]):n.pages,L0=[];for(const p of Q)L0.push({p,items:await DB.get('pages',p.id)||[]});await loadImgs(L0.map(x=>x.items)).catch(()=>{});
-    const b=new Blob([await makePdf(L0,env)],{type:'application/pdf'});let x;try{x=await put1(b,{id:o.pdf,dir,name:nm})}catch(e){if(e.s!=404||!o.pdf)throw e;x=await put1(b,{dir,name:nm})}
+    const m=n.m;await loadFor(n);const Q=r.mode=='ink'&&n.pages.some(p=>n.cnt[p.id])?n.pages.filter(p=>n.cnt[p.id]):n.pages;
+    const b=await bgRun('pdf',{pages:Q});let x;try{x=await put1(b,{id:o.pdf,dir,name:nm})}catch(e){if(e.s!=404||!o.pdf)throw e;x=await put1(b,{dir,name:nm})}
     const nu=o.pdf!=x.id;o.pdf=x.id;o.pm=m;o.name=nm;o.dir=dir;await OD.keep();if(nu&&o.m===n.m){delete o.m;await pushNote(n,r)}   // 다른 기기도 같은 PDF에 저장하도록 번호를 알려 둔다
   }
 }
@@ -58,9 +68,9 @@ const loadFor=async n=>{for(const f of new Set(n.pages.filter(p=>p.pdf).map(p=>p
 const gone=id=>G(item(id),{method:'DELETE'}).catch(e=>{if(e.s!=404)throw e});
 /* 다른 기기에서 고친 노트 받기. 둘 다 고쳤으면 사본으로 남긴다 */
 async function pullNote(id,js,r,copy){
-  const{b,et}=await down(js),o=JSON.parse(new TextDecoder().decode(b)),n=o.note,k=r.notes[id]=r.notes[id]||{};
+  const{b,et}=await down(js),o=await ungz(b),n=o.note,k=r.notes[id]=r.notes[id]||{};
   if(copy){if(n.lz)return;let same=true;for(const p of n.pages)if(JSON.stringify(o.pages[p.id]||[])!=JSON.stringify(await DB.get('pages',p.id)||[])){same=false;break}if(same)return;const c={...n,id:uid(),t:n.t+' (다른 기기)',cnt:{},pages:[]};for(const p of n.pages){const q=uid();if(o.pages[p.id]){await DB.put('pages',q,o.pages[p.id]);c.cnt[q]=o.pages[p.id].length}c.pages.push({...p,id:q})}await DB.put('notes',c.id,c);return}
-  const old=await DB.get('notes',id);if(n.lz){if(old&&!old.lz&&(old.iv||0)>=(n.iv||0))delete n.lz}else for(const p of n.pages)o.pages[p.id]?await DB.put('pages',p.id,o.pages[p.id]):await DB.del('pages',p.id);if(old?.view)n.view=old.view;await DB.put('notes',id,n);k.js=js;k.et=et;k.m=n.m;if(o.od?.pdf){k.pdf=o.od.pdf;k.name=o.od.name;k.dir=o.od.dir;k.pm=n.m}else{delete k.pdf;delete k.pm;if(n.pv)k.pm=n.m}if(o.ix)await DB.put('kv','ix-'+id,o.ix);if(n.f)await addF(n.f);await OD.keep();return true;
+  const old=await DB.get('notes',id);if(n.lz){if(old&&!old.lz&&(old.iv||0)>=(n.iv||0))delete n.lz}else{await DB.puts('pages',n.pages.filter(p=>o.pages[p.id]).map(p=>[p.id,o.pages[p.id]]));const z=n.pages.filter(p=>!o.pages[p.id]).map(p=>p.id);if(z.length)await DB.del('pages',z)}if(old?.view)n.view=old.view;await DB.put('notes',id,n);k.js=js;k.et=et;k.m=n.m;if(o.od?.pdf){k.pdf=o.od.pdf;k.name=o.od.name;k.dir=o.od.dir;k.pm=n.m}else{delete k.pdf;delete k.pm;if(n.pv)k.pm=n.m}if(o.ix)await DB.put('kv','ix-'+id,o.ix);if(n.f)await addF(n.f);await OD.keep();return true;
 }
 async function pull(r){
   let u=item(r.data)+'/children?select=id,name,eTag&top=200',ch=false;const A=[];while(u){const j=await G(u);A.push(...j.value);u=j['@odata.nextLink']}
@@ -71,13 +81,13 @@ async function pull(r){
   for(const id of dead){                     // 다른 기기에서 완전히 지운 노트: 여기서는 휴지통으로만 보낸다
     const n=await DB.get('notes',id),o=r.notes[id];if(!n||n.gone||N?.id==id)continue;const own=o&&n.m!==o.m&&!n.del;for(const f of(await refs(n)).fs)delete r.files[f];delete r.notes[id];ch=true;
     if(own){await DB.del('notes',id);n.id=uid()}else{n.gone=1;n.del=n.del||Date.now()}await DB.put('notes',n.id,n);await OD.keep()}
-  return ch;
+  return await foldDown(r,A.find(x=>x.name=='folders.json'))||ch;
 }
 async function sync(o={}){
   if(!LINK||!OD.key()||o.own)return;if(OD.busy){OD.again=o;return}OD.busy=true;OD.late=false;OD.set('up');
   try{const r=await OD.rec();await base(r);
-    while(r.q.length){const q=r.q[0];if(q.ren)await G(item(q.ren),{method:'PATCH',...J({name:q.name})}).catch(e=>{if(e.s!=404)throw e});else if(q.ink)await G(`${item(r.data)}:/p-${q.ink}:`,{method:'DELETE'}).catch(e=>{if(e.s!=404)throw e});else if(q.dead)await put1(new Blob(['1']),{dir:r.data,name:'d-'+q.dead,over:true});else await gone(q.id);r.q.shift();await OD.keep()}
-    const ch=o.pull?await pull(r):false;for(const n of(await DB.all('notes')).filter(n=>!n.gone).sort((a,b)=>b.m-a.m))try{await pushNote(n,r,o.leave)}catch(e){if(e.s!='file')throw e}
+    while(r.q.length){const q=r.q[0];if(q.ren)await G(item(q.ren),{method:'PATCH',...J({name:q.name,...('up'in q?{parentReference:{id:r.fold[q.up]||r.root}}:{})})}).catch(e=>{if(e.s!=404)throw e});else if(q.ink)await G(`${item(r.data)}:/p-${q.ink}:`,{method:'DELETE'}).catch(e=>{if(e.s!=404)throw e});else if(q.dead)await put1(new Blob(['1']),{dir:r.data,name:'d-'+q.dead,over:true});else await gone(q.id);r.q.shift();await OD.keep()}
+    const ch=o.pull?await pull(r):false;await foldUp(r);for(const n of(await DB.all('notes')).filter(n=>!n.gone).sort((a,b)=>b.m-a.m))try{await pushNote(n,r,o.leave)}catch(e){if(e.s!='file')throw e}
     r.at=Date.now();await OD.keep();OD.set(OD.late?'todo':'ok');if(ch&&!N)list();   // 올리는 사이에 더 썼으면 아직 완료가 아니다
   }catch(e){
     if(e.s==404&&!o.re){                        // 원드라이브에서 폴더가 없어졌으면 다시 찾거나 만든다
@@ -86,11 +96,15 @@ async function sync(o={}){
   OD.busy=false;if(OD.again){const a=OD.again;OD.again=false;sync(a)}else if(OD.st=='wait'||OD.st=='bad'){clearTimeout(OD.t);OD.t=setTimeout(()=>sync({pull:1}),60000)}
 }
 /* 언제 올리나: 필기를 멈추고 8초(원본), 노트를 나가거나 90초 쉬면 PDF까지 */
-function odSoon(){if(!LINK||!OD.key())return;OD.late=true;OD.st=='ok'&&OD.set('todo');clearTimeout(OD.a);clearTimeout(OD.b);OD.a=setTimeout(()=>sync(),self.ODFAST||8000);OD.b=setTimeout(()=>{if(!cur)sync({leave:1})},90000)}
+function odSoon(){if(!LINK||!OD.key())return;OD.late=true;OD.st=='ok'&&OD.set('todo');clearTimeout(OD.a);clearTimeout(OD.b);OD.a=setTimeout(()=>{if(cur)return odSoon();sync()},self.ODFAST||(OD.big?25000:8000));OD.b=setTimeout(()=>{if(!cur)sync({leave:1})},90000)}
 /* 지우기: 노트를 완전히 지울 때 원드라이브 것도 지울 차례에 넣는다 */
 async function odWipe(n,files){if(!LINK||!OD.key())return;const r=await OD.rec(),o=r.notes[n.id];if(o){for(const i of[o.pdf,o.js])if(i)r.q.push({id:i});r.q.push({dead:n.id});if(n.src)r.q.push({ink:n.id});delete r.notes[n.id]}for(const f of files)if(r.files[f]){r.q.push({id:r.files[f]});delete r.files[f]}await OD.keep();sync()}
-async function odFolder(f){if(!LINK||!OD.key())return;const r=await OD.rec();if(r.fold[f]){r.q.push({id:r.fold[f]});for(const k of Object.keys(r.fold))if(k==f||k.startsWith(f+'/'))delete r.fold[k];for(const o of Object.values(r.notes))if(o.dir&&!Object.values(r.fold).includes(o.dir)&&o.dir!=r.root){delete o.pdf;delete o.pm;delete o.dir}await OD.keep()}sync()}
-async function odRen(f,to){if(!LINK||!OD.key())return;const r=await OD.rec();if(r.fold[f])r.q.push({ren:r.fold[f],name:safe(to.split('/').pop())});for(const k of Object.keys(r.fold))if(k==f||k.startsWith(f+'/')){r.fold[to+k.slice(f.length)]=r.fold[k];delete r.fold[k]}await OD.keep();sync()}
+/* 폴더 목록도 기기끼리 맞춘다: 바꾼 기기가 folders.json을 올리고, 다른 기기는 그대로 따른다 */
+async function odFolders(){if(!LINK||!OD.key())return;const r=await OD.rec();r.fd=Date.now();await OD.keep()}
+async function foldUp(r){const t=r.fd;if(!t)return;const x=await put1(new Blob([JSON.stringify({v:1,F:await DB.get('kv','folders')||[],ids:r.fold})],{type:'application/json'}),{dir:r.data,name:'folders.json',over:true});r.fe=x.eTag;if(r.fd==t)delete r.fd;await OD.keep()}
+async function foldDown(r,x){if(!x){if((await DB.get('kv','folders')||[]).length){r.fd=r.fd||1;await OD.keep()}return false}if(x.eTag==r.fe||r.fd)return false;const o=JSON.parse(new TextDecoder().decode((await down(x.id)).b)),F=new Set(o.F);for(const n of await DB.all('notes'))if(n.f&&!n.del){const a=n.f.split('/');a.forEach((_,i)=>F.add(a.slice(0,i+1).join('/')))}await DB.put('kv','folders',[...F]);r.fold=o.ids||{};r.fe=x.eTag;await OD.keep();return true}
+async function odFolder(f){if(!LINK||!OD.key())return;const r=await OD.rec();r.fd=Date.now();if(r.fold[f]){r.q.push({id:r.fold[f]});for(const k of Object.keys(r.fold))if(k==f||k.startsWith(f+'/'))delete r.fold[k];for(const o of Object.values(r.notes))if(o.dir&&!Object.values(r.fold).includes(o.dir)&&o.dir!=r.root){delete o.pdf;delete o.pm;delete o.dir}await OD.keep()}sync()}
+async function odRen(f,to){if(!LINK||!OD.key())return;const r=await OD.rec();if(r.fold[f])r.q.push({ren:r.fold[f],name:safe(to.split('/').pop()),...(f.slice(0,f.lastIndexOf('/')+1)!=to.slice(0,to.lastIndexOf('/')+1)?{up:to.slice(0,Math.max(0,to.lastIndexOf('/')))}:{})});r.fd=Date.now();for(const k of Object.keys(r.fold))if(k==f||k.startsWith(f+'/')){r.fold[to+k.slice(f.length)]=r.fold[k];delete r.fold[k]}await OD.keep();sync()}
 /* 화면 */
 const ODT={off:'원드라이브 연결하기',todo:'필기 저장됨 · 곧 자동백업',up:'자동백업 중…',ok:'자동백업 완료',wait:'인터넷 없음 · 연결되면 자동백업',login:'자동백업 멈춤 · 다시 연결하기',bad:'자동백업 실패 · 곧 다시 시도'},
   odText=()=>{const s=OD.key()?OD.st:'off',t=OD.r?.at;return s=='up'&&OD.n?`받는 중 ${OD.n}`:ODT[s]+(s=='ok'&&t?' · '+new Date(t).toLocaleTimeString('ko',{hour:'numeric',minute:'2-digit'}):'')};
