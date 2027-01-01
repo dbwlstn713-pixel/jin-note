@@ -18,9 +18,11 @@ const loading=new Set,ready=i=>IT.has(P[i].id),items=i=>{const d=P[i]?.id;if(d&&
 const loadAll=async L=>{await Promise.all(L.map(async p=>{if(!IT.has(p.id))IT.set(p.id,await DB.get('pages',p.id)||[])}))};
 const dirty=new Set;let dT,metaDirty=false,saveErr=false;
 function touch(pid){if(pid){dirty.add(pid);snaps.delete(pid)}metaDirty=true;clearTimeout(dT);dT=setTimeout(flush,350)}
+/* 페이지마다 필기한 날짜(n.wd)를 남긴다: 나중에 기간을 정해 손풀이를 찾을 때 쓴다 */
+const today=()=>{const d=new Date;return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 async function flush(){
   if(!N)return;const n=N,D=[...dirty];dirty.clear();clearTimeout(dT);
-  try{for(const d of D){const v=IT.get(d)||[];await DB.put('pages',d,v);n.cnt[d]=v.length;const t=v.filter(s=>s.t=='txt').map(s=>s.x).join(' ');if(t)n.txt[d]=t;else delete n.txt[d]}
+  try{for(const d of D){const v=IT.get(d)||[];await DB.put('pages',d,v);n.cnt[d]=v.length;const k=today(),w=(n.wd=n.wd||{})[d]=n.wd[d]||[];if(!w.includes(k))w.push(k);const t=v.filter(s=>s.t=='txt').map(s=>s.x).join(' ');if(t)n.txt[d]=t;else delete n.txt[d]}
     if(metaDirty||D.length){metaDirty=false;n.m=Date.now();n.pages=P;await DB.put('notes',n.id,n);odSoon()}saveErr=false}
   catch(e){D.forEach(d=>dirty.add(d));if(!saveErr)say('저장하지 못했습니다. 저장 공간을 확인하고 노트를 내보내 두세요.',6000);saveErr=true}
 }

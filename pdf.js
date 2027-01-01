@@ -1,11 +1,11 @@
 "use strict";
 /* 교재 PDF: 열기·그리기(pdf.js), 필기를 넣어 내보내기(pdf-lib) */
-const CDN='https://cdnjs.cloudflare.com/ajax/libs/',lib={};
+const CDN='https://cdnjs.cloudflare.com/ajax/libs/',KIT='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/',lib={};   // KIT: 한글 글꼴 글자표. 없으면 일부 교재의 한글과 ①②가 안 그려진다
 const SRI={'pdf.js/3.11.174/pdf.min.js':'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e','pdf-lib/1.17.1/pdf-lib.min.js':'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI'};
 const need=(k,u)=>lib[k]=lib[k]||new Promise((ok,no)=>{const s=document.createElement('script');s.src=CDN+u;s.crossOrigin='anonymous';s.integrity=SRI[u];s.onload=ok;s.onerror=()=>{lib[k]=null;no(new Error('인터넷 연결을 확인해 주세요'))};document.head.append(s)});
 const PDF={docs:new Map(),
   async js(){await need('js','pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=CDN+'pdf.js/3.11.174/pdf.worker.min.js';return pdfjsLib},
-  async parse(buf){const P=await this.js();return P.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise},
+  async parse(buf){const P=await this.js();return P.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false,cMapUrl:KIT+'cmaps/',cMapPacked:true,standardFontDataUrl:KIT+'standard_fonts/',useWorkerFetch:false}).promise},
   doc(id){if(!this.docs.has(id)){if(this.docs.size>2){const[k,d]=this.docs.entries().next().value;this.docs.delete(k);d.then(x=>x.destroy()).catch(()=>{})}this.docs.set(id,fileOf(id).then(b=>{if(!b)throw new Error('PDF가 이 기기에 없습니다');return this.parse(b)}))}return this.docs.get(id)},
   async raster(p,w){                        // 페이지 그림(너비 w픽셀)
     const d=await this.doc(p.pdf.f),g=await d.getPage(p.pdf.n),rot=(g.rotate+(p.rot||0))%360,v0=g.getViewport({scale:1,rotation:rot}),v=g.getViewport({scale:w/v0.width,rotation:rot}),c=document.createElement('canvas');
