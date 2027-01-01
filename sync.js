@@ -31,7 +31,7 @@ async function down(id){const m=await G(item(id)+'?select=id,eTag,@microsoft.gra
 /* 파일 하나: 이 기기에 없으면 원드라이브에서 받는다 */
 async function fileOf(f){let b=await DB.get('files',f);if(b||!LINK||!OD.key())return b;const r=await OD.rec();let id=r.files[f];if(!id){try{id=(await G(`${item(r.data)}:/f-${f}`)).id}catch{return null}}say('원드라이브에서 받는 중…',600000);try{b=(await down(id)).b;r.files[f]=id;await DB.put('files',f,b);OD.keep()}finally{$('msg').hidden=true}return b}
 const pdfName=n=>safe(n.t)+'.pdf',refs=async n=>{const P1={},fs=new Set;for(const p of n.pages){if(p.pdf)fs.add(p.pdf.f);const A=await DB.get('pages',p.id);if(A?.length){P1[p.id]=A;for(const s of A)if(s.t=='img')fs.add(s.f)}}return{P1,fs}};
-async function base(r){if(!r.data)r.data=await folder(ROOT,DATA);if(!r.root)r.root=(await G(ROOT)).id;for(const f of await DB.get('kv','folders')||[])if(!r.fold[f]){r.fold[f]=await folder(ROOT,safe(f));await OD.keep()}}
+async function base(r){if(!r.root)r.root=(await G(ROOT)).id;const top=item(r.root);if(!r.data)r.data=await folder(top,DATA);for(const f of await DB.get('kv','folders')||[])if(!r.fold[f]){r.fold[f]=await folder(top,safe(f));await OD.keep()}}
 async function pushNote(n,r,leave){
   const o=r.notes[n.id]=r.notes[n.id]||{};
   if(o.m!==n.m){                              // 필기 원본 먼저(작고 빠르다)
