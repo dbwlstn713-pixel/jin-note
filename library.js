@@ -94,7 +94,7 @@ addEventListener('paste',e=>{if(!N||/INPUT|TEXTAREA/.test(e.target.tagName))retu
 desk.addEventListener('dragover',e=>e.preventDefault());desk.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f?.type.startsWith('image/'))putImg(f,now(),[500,P[now()].h/2])});
 function setPop(b){
   const c=(k,n)=>`<div class="row"><span>${n}</span><input type="checkbox" data-s="${k}" ${S[k]?'checked':''} aria-label="${n}"></div>`;
-  pop(b,`${c('shape','그리고 멈추면 도형으로 바꾸기')}<h3>펜을 떼지 않고 멈추는 시간</h3>${segs('hold',S.hold,[[600,'0.6초'],[1000,'1초'],[1500,'1.5초']])}${c('press','누르는 힘에 따라 굵기 바꾸기(모든 펜)')}${c('finger','손가락으로도 쓰기')}${c('tap','두 손가락으로 톡 쳐서 되돌리기')}${c('dark','어두운 종이')}${c('favbar','펜 프리셋 막대 보이기')}<div class="col"><button data-a="focus">도구 숨기고 보기</button><button data-a="fit">화면 너비에 맞추기</button><button data-a="paper">종이 바꾸기</button></div>`,d=>{if(d.k){S.hold=+d.v;keepSet();return setPop(b)}if(d.a=='focus'){shutPop();focus()}if(d.a=='fit'){shutPop();fit()}if(d.a=='paper'){shutPop();paperBox()}});
+  pop(b,`${c('shape','그리고 멈추면 도형으로 바꾸기')}<h3>펜을 떼지 않고 멈추는 시간</h3>${segs('hold',S.hold,[[600,'0.6초'],[1000,'1초'],[1500,'1.5초']])}${c('press','누르는 힘에 따라 굵기 바꾸기(모든 펜)')}${c('finger','손가락으로도 쓰기')}${c('dark','어두운 종이')}${c('favbar','펜 프리셋 막대 보이기')}<div class="col"><button data-a="focus">도구 숨기고 보기</button><button data-a="fit">화면 너비에 맞추기</button><button data-a="paper">종이 바꾸기</button></div>`,d=>{if(d.k){S.hold=+d.v;keepSet();return setPop(b)}if(d.a=='focus'){shutPop();focus()}if(d.a=='fit'){shutPop();fit()}if(d.a=='paper'){shutPop();paperBox()}});
   $('pop').onchange=e=>{const k=e.target.dataset.s;if(k){S[k]=e.target.checked;keepSet();paintBar()}};
 }
 /* ── 대화 상자 ── */

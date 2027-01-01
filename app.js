@@ -4,7 +4,7 @@ const IC={back:'M15 5l-7 7 7 7',undo:'M9 7L4 12l5 5M4 12h10a5 5 0 010 10h-2',red
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const MM=1000/210,mm=w=>Math.round(w/MM*10)/10,SIZES=[.2,.3,.4,.5,.6,.7,.8,1,1.2,1.5,2,3],HW=[2,3,4,5,6,8,10,12],EW=[.1,1,2,3,4,5,6,8,10,12,15,20,30],COL=['#16151c','#55525f','#8b8895','#c4c1cf','#ffffff','#7a4a2b','#1261d6','#0c3f8f','#dc3128','#f0685c','#f28c28','#ffc400','#fff06a','#2f9e44','#8fd16a','#00a7a0','#4cc3f0','#9cc8ff','#6a4fc4','#a45cbb','#d98fe0','#e0457b','#ffa9c0','#5b3a1e','#665c9b','#3e5233','#97c45b','#2c2a52','#aacadf','#b52830','#f4d9ac','#003b36'];
 /* 설정 */
-const S={tool:'pen',last:'pen',pen:{y:'ball',c:'#16151c',w:.6*MM,pr:true},hi:{y:'round',c:'#ffc400',w:5*MM},era:{m:'part',w:5,hi:false,back:false},las:{m:'free'},fax:false,fas:false,laser:{m:'trail'},txt:{f:'gothic',s:22,c:'#16151c'},smooth:2,v5:1,shape:true,hold:1000,v6:1,finger:false,tap:false,press:true,dark:false,favbar:true,v:2,pi:0,
+const S={tool:'pen',last:'pen',pen:{y:'ball',c:'#16151c',w:.6*MM,pr:true},hi:{y:'round',c:'#ffc400',w:5*MM},era:{m:'part',w:5,hi:false,back:false},las:{m:'free'},fax:false,fas:false,laser:{m:'trail'},txt:{f:'gothic',s:22,c:'#16151c'},smooth:2,v5:1,shape:true,hold:1000,v6:1,finger:false,press:true,dark:false,favbar:true,v:2,pi:0,
   pre:[['볼펜','pen','ball','#16151c',.6],['직선','pen','line','#16151c',.6],['파랑 볼펜','pen','ball','#1261d6',.6],['빨강 볼펜','pen','ball','#dc3128',.6],['만년필','pen','foun','#16151c',.8],['붓펜','pen','brush','#16151c',1.5],['연필','pen','penc','#55525f',.7],['사인펜','pen','gel','#16151c',1],['캘리','pen','cali','#0c3f8f',2],['점선','pen','dot','#16151c',.7],['마커','pen','mark','#f28c28',3],['형광펜','hi','round','#ffc400',5]].map(([n,t,y,c,w])=>({n,t,o:{y,c,w:w*MM,...(t=='pen'?{pr:true}:{})}})),cols:[]};
 let sT;const keepSet=()=>{clearTimeout(sT);sT=setTimeout(()=>DB.put('kv','set',S).catch(()=>{}),300)};
 /* 캔버스 */
@@ -286,7 +286,7 @@ function pan(){
 }
 function letgo(){
   const q=g;g=null;clearTimeout(lp);if(!q)return;if(q.sel&&sel?.M)return dropSel(true);
-  if(q.m<10&&performance.now()-q.t<320&&!palmy()){if(q.top==2&&S.tap){lg('손 되돌리기');step(undoL,redoL);return say('두 손가락 톡으로 되돌렸습니다')}if(q.top==3&&S.tap){step(redoL,undoL);return say('세 손가락 톡으로 다시 살렸습니다')}if(q.top==4)return focus();if(q.top==1)return tapAt(q.c)}
+  if(q.m<10&&performance.now()-q.t<320&&!palmy()){if(q.top==4)return focus();if(q.top==1)return tapAt(q.c)}
   const l=q.l,a=l[0],b=l[l.length-1],dt=b[2]-a[2];if(q.n==1&&l.length>2&&dt>0&&performance.now()-b[2]<50){let vy=(b[1]-a[1])/dt,t=performance.now();if(Math.abs(vy)>.15){const f=n=>{const d=Math.min(40,n-t);t=n;V.y+=vy*d;const y=V.y;keep();vy*=Math.pow(.9965,d);if(Math.abs(vy)<.03||V.y!=y){glide=0;return render()}render(true);glide=requestAnimationFrame(f)};glide=requestAnimationFrame(f);return}}
   render();
 }
