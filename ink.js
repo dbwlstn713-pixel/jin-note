@@ -97,3 +97,22 @@ function cut(s,a,b,r){
   const o=[];let g=[];for(const q of f){if(near(q,a,b)<d){if(g.length>1)o.push(g);g=[]}else g.push(q)}if(g.length>1)o.push(g);
   const{k,ar,fl,fa,...rest}=s;return o.map(p=>({...rest,p}));
 }
+/* 손떨림 보정: 앞뒤 H 길이 안의 점들에 2차 곡선을 맞춰 그 위로 옮긴다(굽은 곳이 줄어들지 않음). 모서리는 경계로 삼아 둥글게 만들지 않는다.
+   A 받은 점[x,y,굵기], D 처음부터 잰 길이, k부터 끝까지 계산. 길이가 steadyLag 만큼 지난 점은 더 바뀌지 않는다 */
+const steadyLag=H=>H*2.6;
+function steady(A,D,k,H){
+  const n=A.length,o=[];if(!H||n<4)return A.slice(k).map(q=>q.slice());
+  const c=H*.8,ang=(i,c)=>{let l=i,r=i;while(l>0&&D[i]-D[l]<c)l--;while(r<n-1&&D[r]-D[i]<c)r++;if(D[i]-D[l]<c*.6||D[r]-D[i]<c*.6)return 0;const a=A[l],b=A[i],d=A[r],u=b[0]-a[0],v=b[1]-a[1],x=d[0]-b[0],y=d[1]-b[1];return Math.abs(Math.atan2(u*y-v*x,u*x+v*y))};
+  let s=k;while(s>0&&D[k]-D[s]<=H+2*c)s--;const G=[];for(let i=s;i<n;i++)G.push(i&&i<n-1&&ang(i,c)>1.1&&ang(i,c/2)>.95?ang(i,c):0);
+  const cut=i=>{const g=G[i-s];if(!g)return false;for(let j=i-1;j>=s&&D[i]-D[j]<=c;j--)if(G[j-s]>=g)return false;for(let j=i+1;j<n&&D[j]-D[i]<=c;j++)if(G[j-s]>g)return false;return true},C=[];for(let i=s;i<n;i++)C.push(cut(i));
+  for(let i=k;i<n;i++){
+    if(C[i-s]){o.push(A[i].slice());continue}const h=H*Math.max(.38,Math.min(1,1.35-.75*ang(i,H/2)));   // 작게 굽은 곳(작은 동그라미)은 약하게
+    let l=i,r=i;while(l>s&&D[i]-D[l-1]<h&&!C[l-s])l--;while(r<n-1&&D[r+1]-D[i]<h&&!C[r-s])r++;
+    if(r-l<3){o.push(A[i].slice());continue}
+    let m0=0,m1=0,m2=0,m3=0,m4=0,x0=0,x1=0,x2=0,y0=0,y1=0,y2=0,w=0;
+    for(let j=l;j<=r;j++){const t=(D[j]-D[i])/h,g=(1-t*t)**2,a=A[j],u=g*t,v=u*t;m0+=g;m1+=u;m2+=v;m3+=v*t;m4+=v*t*t;x0+=g*a[0];x1+=u*a[0];x2+=v*a[0];y0+=g*a[1];y1+=u*a[1];y2+=v*a[1];w+=g*a[2]}
+    m4+=m0*.004;const a=m2*m4-m3*m3,b=m2*m3-m1*m4,d=m1*m3-m2*m2,z=m0*a+m1*b+m2*d;
+    if(Math.abs(z)<1e-9){o.push(A[i].slice());continue}o.push([(a*x0+b*x1+d*x2)/z,(a*y0+b*y1+d*y2)/z,w/m0]);
+  }
+  return o;
+}

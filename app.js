@@ -4,7 +4,7 @@ const IC={back:'M15 5l-7 7 7 7',undo:'M9 7L4 12l5 5M4 12h10a5 5 0 010 10h-2',red
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const MM=1000/210,mm=w=>Math.round(w/MM*10)/10,SIZES=[.2,.3,.4,.5,.6,.7,.8,1,1.2,1.5,2,3],HW=[2,3,4,5,6,8,10,12],EW=[.1,1,2,3,4,5,6,8,10,12,15,20,30],COL=['#16151c','#55525f','#8b8895','#c4c1cf','#ffffff','#7a4a2b','#1261d6','#0c3f8f','#dc3128','#f0685c','#f28c28','#ffc400','#fff06a','#2f9e44','#8fd16a','#00a7a0','#4cc3f0','#9cc8ff','#6a4fc4','#a45cbb','#d98fe0','#e0457b','#ffa9c0','#5b3a1e','#665c9b','#3e5233','#97c45b','#2c2a52','#aacadf','#b52830','#f4d9ac','#003b36'];
 /* 설정 */
-const S={tool:'pen',last:'pen',pen:{y:'ball',c:'#16151c',w:.6*MM,pr:true},hi:{y:'round',c:'#ffc400',w:5*MM},era:{m:'part',w:5,hi:false,back:false},las:{m:'free'},fax:false,fas:false,laser:{m:'trail'},txt:{f:'gothic',s:22,c:'#16151c'},smooth:1,shape:true,hold:320,finger:false,press:true,dark:false,favbar:true,v:2,pi:0,
+const S={tool:'pen',last:'pen',pen:{y:'ball',c:'#16151c',w:.6*MM,pr:true},hi:{y:'round',c:'#ffc400',w:5*MM},era:{m:'part',w:5,hi:false,back:false},las:{m:'free'},fax:false,fas:false,laser:{m:'trail'},txt:{f:'gothic',s:22,c:'#16151c'},smooth:2,v5:1,shape:true,hold:320,finger:false,press:true,dark:false,favbar:true,v:2,pi:0,
   pre:[['볼펜','pen','ball','#16151c',.6],['직선','pen','line','#16151c',.6],['파랑 볼펜','pen','ball','#1261d6',.6],['빨강 볼펜','pen','ball','#dc3128',.6],['만년필','pen','foun','#16151c',.8],['붓펜','pen','brush','#16151c',1.5],['연필','pen','penc','#55525f',.7],['사인펜','pen','gel','#16151c',1],['캘리','pen','cali','#0c3f8f',2],['점선','pen','dot','#16151c',.7],['마커','pen','mark','#f28c28',3],['형광펜','hi','round','#ffc400',5]].map(([n,t,y,c,w])=>({n,t,o:{y,c,w:w*MM,...(t=='pen'?{pr:true}:{})}})),cols:[]};
 let sT;const keepSet=()=>{clearTimeout(sT);sT=setTimeout(()=>DB.put('kv','set',S).catch(()=>{}),300)};
 /* 캔버스 */
@@ -103,7 +103,7 @@ let cur=null,lastPen=0;
 const wid=(o,p,a,b)=>{if(S.press===false)p=.5;                       // 펜 종류마다 굵기가 변하는 방식
   if(o.y=='cali'){const t=b&&dist(a,b)>.01?Math.atan2(b[1]-a[1],b[0]-a[0]):.8;return o.w*(.16+.95*Math.abs(Math.sin(t+.75)))}
   if(o.y=='gel'||o.y=='mark'||!o.pr)return o.w;if(o.y=='foun')return o.w*(.25+1.6*Math.pow(p,1.1));if(o.y=='brush')return o.w*(.1+2.3*Math.pow(p,1.5));return o.w*(.6+.8*Math.pow(p,.8))};
-const SM=[.9,.62,.38];
+const SM=[0,7,12,18];                         // 손떨림 보정 세기: 화면에서 앞뒤로 살피는 길이(px)
 function begin(e){
   rect();const w=wpt(e),i=pageAt(w[1]),q=loc(w,i),t=S.tool,p=e.pointerType=='mouse'||!e.pressure?.5:e.pressure;if(!N||q[0]<-40||q[0]>PW+40)return false;if(t=='era'&&!IT.has(P[i].id)){items(i);return false}
   cur={id:e.pointerId,i,pid:P[i].id,tool:t,t0:performance.now(),t:[[e.clientX,e.clientY,performance.now()]],last:q,pr:p,at:q,far:0,ty:e.pointerType};
@@ -113,11 +113,11 @@ function begin(e){
   else if(t=='tape'){cur.s={t:'tape',p:[q,q],w:o.w,c:o.c,pt:o.pt}}
   else if(t=='txt'||t=='hand')cur.P=[q];
   else{const r=ruled(q,i);cur.ru=r;if(r)q.splice(0,2,...r(q));
-    cur.s={t:t=='hi'?'hi':'pen',y:o.y,c:o.c,w:o.w,p:[[...q,t=='hi'?o.w:wid(o,p)]]};cur.f=[q[0],q[1]];$('live').style.opacity=$('tail').style.opacity=alphaOf(cur.s);wipe(L);wipe(T);pre();tip();if(S.shape&&o.y!='line')cur.h=setInterval(still,40)}
+    cur.s={t:t=='hi'?'hi':'pen',y:o.y,c:o.c,w:o.w,p:[[...q,t=='hi'?o.w:wid(o,p)]]};cur.A=[cur.s.p[0].slice()];cur.D=[0];cur.n=0;cur.H=(SM[S.smooth]??0)/V.s;$('live').style.opacity=$('tail').style.opacity=alphaOf(cur.s);wipe(L);wipe(T);pre();tip();if(S.shape&&o.y!='line')cur.h=setInterval(still,40)}
   return true;
 }
 function pre(){for(const c of[L,T]){on(c,cur.i);c.setLineDash([]);c.lineCap=cur.s.y=='flat'?'butt':'round';c.lineJoin='round';c.strokeStyle=cur.s.y=='penc'||cur.s.y=='cray'?pencil(c,cur.s.c):cur.s.c}}
-function tip(f){const s=cur.s;wipe(T);on(T,cur.i);if(plain(s)){T.lineWidth=s.w;T.setLineDash(dashOf(s));pathOf(T,f?[...s.p,f]:s.p);T.stroke()}else{ends(T,s.p);if(f){const b=s.p[s.p.length-1];T.lineWidth=b[2];T.beginPath();T.moveTo(b[0],b[1]);T.lineTo(f[0],f[1]);T.stroke()}}}
+function tip(f){const s=cur.s;wipe(T);on(T,cur.i);if(plain(s)){T.lineWidth=s.w;T.setLineDash(dashOf(s));pathOf(T,f?[...s.p,f]:s.p);T.stroke()}else{for(let i=Math.max(1,cur.n);i<s.p.length;i++)seg(T,s.p,i);ends(T,s.p);if(f){const b=s.p[s.p.length-1];T.lineWidth=b[2];T.beginPath();T.moveTo(b[0],b[1]);T.lineTo(f[0],f[1]);T.stroke()}}}
 function still(){                            // 잠깐 멈추면 도형으로
   if(!cur||cur.k||!cur.s)return;const n=performance.now(),t=cur.t;while(t.length>1&&t[1][2]<n-S.hold)t.shift();if(n-cur.t0<S.hold+60)return;
   const z=t[t.length-1];if(!t.every(q=>Math.hypot(q[0]-z[0],q[1]-z[1])<11)){cur.no=false;return}if(cur.no)return;const k=guess(cur.s.p);if(!k){cur.no=true;if(cur.far>40)say('도형으로 알아보지 못해 글씨로 두었습니다');return}
@@ -135,11 +135,12 @@ function move(e){
   if(!cur.s)return;
   if(cur.k){if(!cur.go&&Math.hypot(e.clientX-cur.hold[0],e.clientY-cur.hold[1])<14)return;if(!cur.go){cur.go=true;cur.from=q}cur.k=pull(cur.k0,cur.from,q);return show()}
   if(cur.s.y=='line'){let r=cur.ru?cur.ru(q):q;cur.s.p=[cur.at.slice(0,2).concat(cur.s.w),[...level(cur.at,r),cur.s.w]];wipe(L);wipe(T);on(L,cur.i);draw(L,{...cur.s,y:'ball',p:undefined,k:{k:'line',p:cur.s.p.map(a=>a.slice(0,2))}});tag(L,{k:'line',p:cur.s.p});return}
-  const A=cur.s.p,o=S[t],hi=t=='hi',a=SM[S.smooth-1]??.9;
+  const A=cur.A,D=cur.D,o=S[t],hi=t=='hi',put=(r,w)=>{A.push([r[0],r[1],w]);D.push(D[D.length-1]+dist(r,A[A.length-2]))},z=cur.end;if(z){A.pop();D.pop();cur.end=null}
   for(const v of E){
-    let r=loc(wpt(v),cur.i);if(cur.ru)r=cur.ru(r);cur.f=[cur.f[0]+(r[0]-cur.f[0])*a,cur.f[1]+(r[1]-cur.f[1])*a];const b=A[A.length-1];if(dist(cur.f,b)*V.s<.4)continue;
-    const p=v.pointerType=='mouse'||!v.pressure?.5:v.pressure;cur.pr+=(p-cur.pr)*.4;let w=hi?o.w:wid(o,cur.pr,b,cur.f);if(o.y=='cali'||o.y=='brush')w=b[2]+(w-b[2])*.35;A.push([cur.f[0],cur.f[1],w]);if(!plain(cur.s))seg(L,A,A.length-1);
+    let r=loc(wpt(v),cur.i);if(cur.ru)r=cur.ru(r);const b=A[A.length-1];
+    const p=v.pointerType=='mouse'||!v.pressure?.5:v.pressure;cur.pr+=(p-cur.pr)*.4;if(dist(r,b)*V.s<.8){cur.end=r;continue}cur.end=null;let w=hi?o.w:wid(o,cur.pr,b,r);if(o.y=='cali'||o.y=='brush')w=b[2]+(w-b[2])*.35;put(r,w);
   }
+  {const s=cur.s.p,n0=cur.n;if(cur.end)put(cur.end,A[A.length-1][2]);s.length=n0;s.push(...steady(A,D,n0,cur.H));const E=D[D.length-1]-steadyLag(cur.H)-1.6/V.s;let n=n0;while(n<A.length-2&&D[n]<E)n++;cur.n=n;if(!plain(cur.s))for(let i=Math.max(1,n0);i<n;i++)seg(L,s,i)}
   const F=e.getPredictedEvents?e.getPredictedEvents():[];let f=cur.ru?cur.ru(q):q;if(F.length&&!cur.ru){const z=loc(wpt(F[F.length-1]),cur.i);if(dist(z,q)*V.s<40)f=z}tip(f);cur.t.push([e.clientX,e.clientY,performance.now()]);
 }
 function end(e){
