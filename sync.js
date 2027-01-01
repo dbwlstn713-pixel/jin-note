@@ -31,13 +31,17 @@ async function down(id){const m=await G((id[0]=='/'?id:item(id))+'?select=id,eTa
 /* 파일 하나: 이 기기에 없으면 원드라이브에서 받는다 */
 const farOf=new Map();                        // 받고 있는 파일(한 번만 받는다)
 async function farMeta(f){const r=await OD.rec();if(!r.data)await base(r);const s='?select=id,size,@microsoft.graph.downloadUrl';try{return await G((r.files[f]?item(r.files[f]):`${item(r.data)}:/f-${f}`)+s)}catch(e){if(e.s!=404)throw e;if(!r.files[f])return null;delete r.files[f];return farMeta(f)}}
-function farGet(f,m){if(!farOf.has(f))farOf.set(f,(async()=>{m=m||await farMeta(f);if(!m)return null;let q=await fetch(m['@microsoft.graph.downloadUrl']);if(!q.ok){m=await farMeta(f);q=await fetch(m['@microsoft.graph.downloadUrl']);if(!q.ok)throw new OdErr(q.status)}const b=await q.blob(),r=await OD.rec();await DB.put('files',f,b);r.files[f]=m.id;OD.keep();return b})().finally(()=>farOf.delete(f)));return farOf.get(f)}
+/* 전체 받기: 4MB씩. 보고 있는 쪽의 조각을 받는 동안은 비켜 준다 */
+let eager=0;function farGet(f,m,soft){if(!farOf.has(f))farOf.set(f,(async()=>{m=m||await farMeta(f);if(!m)return null;const C=4194304,A=[];for(let x=0;x<m.size;x+=C){while(soft&&eager)await nap(120);const y=Math.min(m.size,x+C);for(let n=0;;n++)try{const q=await fetch(m['@microsoft.graph.downloadUrl'],m.size>C?{headers:{range:`bytes=${x}-${y-1}`}}:{});if(q.status==200&&m.size>C){A.length=0;A.push(await q.blob());x=m.size;break}if(!q.ok)throw new OdErr(q.status);const b=await q.blob();if(b.size!=y-x)throw Error('size');A.push(b);break}catch(e){if(n>4)throw e;await nap(800*2**n);if(e.s)m=await farMeta(f)}}const b=new Blob(A),r=await OD.rec();await DB.put('files',f,b);r.files[f]=m.id;OD.keep();return b})().finally(()=>farOf.delete(f)));return farOf.get(f)}
 async function fileOf(f){const b=await DB.get('files',f);if(b||!LINK||!OD.key())return b;say('원드라이브에서 받는 중…',600000);try{return(await farGet(f))?.arrayBuffer()}catch(e){if(e.s==404)return null;throw e}finally{$('msg').hidden=true}}
 /* 교재를 조각으로 읽는 길: 이 기기에 있으면 거기서, 없으면 원드라이브에서 필요한 데만. 전체는 조금 뒤에 받아 둔다(인터넷 없이도 열리게) */
 async function fileSrc(f){
   const b=await DB.raw('files',f),loc=b=>({size:b.size??b.byteLength,...((b.size??b.byteLength)<4e7?{all:async()=>b instanceof Blob?b.arrayBuffer():b}:{}),read:async(x,y)=>b instanceof Blob?b.slice(x,y).arrayBuffer():b.slice(x,y)});if(b){if(!(b instanceof Blob)&&b.byteLength>1e6)DB.put('files',f,b).catch(()=>{});return loc(b)}if(!LINK||!OD.key())return null;
-  let m=await farMeta(f),got=null;if(!m)return null;if(m.size<(self.FEW||6e6)){const x=await farGet(f,m);return{size:x.size,all:()=>x.arrayBuffer()}}setTimeout(()=>farGet(f,m).then(x=>got=x).catch(()=>{}),self.ODFAST?50:2500);
-  return{size:m.size,read:async(x,y)=>{if(got)return got.slice(x,y).arrayBuffer();let q=await fetch(m['@microsoft.graph.downloadUrl'],{headers:{range:`bytes=${x}-${y-1}`}});if(q.status==200){const a=await q.arrayBuffer();return a.slice(x,y)}if(q.status!=206){m=await farMeta(f);throw new OdErr(q.status)}return q.arrayBuffer()}};
+  const r0=await OD.rec();if(!r0.data)await base(r0);let got=null;const hp=down(`${item(r0.data)}:/h-${f}`).catch(()=>null);let m=await farMeta(f);if(!m)return null;if(m.size<(self.FEW||6e6)){const x=await farGet(f,m);return{size:x.size,all:()=>x.arrayBuffer()}}
+  const H=await hp,have=[];if(H){const z=new DataView(H.b).getUint32(0,true);let o=4+z;for(const[x,y]of JSON.parse(new TextDecoder().decode(new Uint8Array(H.b,4,z)))){have.push([x,y,H.b.slice(o,o+y-x)]);o+=y-x}}
+  setTimeout(()=>farGet(f,m,true).then(x=>got=x).catch(()=>{}),self.ODFAST?50:4000);
+  return{size:m.size,read:async(x,y)=>{const hit=()=>{const k=have.find(([a,b])=>a<=x&&b>=y);return k&&k[2].slice(x-k[0],y-k[0])};let k=hit();if(k)return k;if(got)return got.slice(x,y).arrayBuffer();
+    eager++;try{const e=Math.min(m.size,Math.max(y,x+393216)),q=await fetch(m['@microsoft.graph.downloadUrl'],{headers:{range:`bytes=${x}-${e-1}`}});if(q.status==200){const a=await q.arrayBuffer();return a.slice(x,y)}if(q.status!=206){m=await farMeta(f);throw new OdErr(q.status)}const a=await q.arrayBuffer();have.unshift([x,x+a.byteLength,a]);if(have.length>90)have.splice(60,1);return a.slice(0,y-x)}finally{eager--}}};
 }
 /* 옮겨 온 노트(lz)는 목록만 먼저 받고, 필기(p-번호)는 처음 열 때 받는다 */
 async function inkOf(n){if(!n.lz)return;if(!LINK||!OD.key())throw new OdErr('link');const r=await OD.rec();if(!r.data)await base(r);await bgRun('unpack',{buf:(await down(`${item(r.data)}:/p-${n.id}`)).b});delete n.lz;await DB.patch('notes',n.id,m=>{delete m.lz})}
@@ -47,7 +51,7 @@ async function base(r){if(!r.root)r.root=(await G(ROOT)).id;const top=item(r.roo
 async function pushNote(n,r,leave){
   const o=r.notes[n.id]=r.notes[n.id]||{};
   if(o.m!==n.m){                              // 필기 원본 먼저(작고 빠르다)
-    const m=n.m,fs=new Set;for(const p of n.pages)if(p.pdf)fs.add(p.pdf.f);if(!n.lz)for(const s of await imgRefs(n))fs.add(s);for(const f of fs)if(!r.files[f]){const b=await DB.get('files',f);if(!b)continue;const x=await put1(new Blob([b]),{dir:r.data,name:'f-'+f,over:true});r.files[f]=x.id;await OD.keep()}
+    const m=n.m,fs=new Set;for(const p of n.pages)if(p.pdf)fs.add(p.pdf.f);if(!n.lz)for(const s of await imgRefs(n))fs.add(s);for(const f of fs)if(!r.files[f]){const b=await DB.get('files',f);if(!b)continue;const x=await put1(new Blob([b]),{dir:r.data,name:'f-'+f,over:true});r.files[f]=x.id;await OD.keep();if(b.byteLength>6e6)bgRun('head',{f}).then(h=>h&&put1(h,{dir:r.data,name:'h-'+f,over:true})).catch(()=>{})}
     const{view,...note}=n,blob=await bgRun('pack',{note,od:{pdf:o.pdf,name:o.name,dir:o.dir}});OD.big=blob.size>1e6;let x;
     try{x=await put1(blob,{id:o.js,dir:r.data,name:`n-${n.id}.json`,et:o.et,over:true})}
     catch(e){if(e.s==412){await pullNote(n.id,o.js,r,true);x=await put1(blob,{id:o.js,dir:r.data,name:`n-${n.id}.json`,over:true})}else if(e.s==404){delete o.js;delete o.et;x=await put1(blob,{dir:r.data,name:`n-${n.id}.json`,over:true})}else throw e}

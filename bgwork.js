@@ -8,6 +8,12 @@ const BG={
     const b=new Blob([JSON.stringify({v:1,note,pages,od,ix:await DB.get('kv','ix-'+note.id)})],{type:'application/json'});return b.size>3e5?gz(b):b;
   },
   async pdf({pages}){const L0=[];for(const p of pages)L0.push({p,items:await DB.get('pages',p.id)||[]});await loadImgs(L0.map(x=>x.items)).catch(()=>{});return new Blob([await makePdf(L0,env)],{type:'application/pdf'})},
+  /* 큰 교재를 처음 여는 데 드는 조각만 모은 묶음(h-번호): [머리 길이 4바이트][구간 목록][내용] */
+  async head({f}){
+    let b=await DB.raw('files',f);if(!b)return null;if(!(b instanceof Blob))b=new Blob([b]);const S=new Set;let sum=0;const src={size:b.size,read:async(x,y)=>{for(let a=x;a<y;a+=65536)if(!S.has(a)){S.add(a);sum+=65536}return b.slice(x,y).arrayBuffer()}},d=await PDF.open(src);
+    const go=async n=>{if(n<=d.numPages&&sum<5e6)(await PDF.draw(d,{pdf:{n}},400)).width=0};for(const n of[1,2,3])await go(n);await go(d.numPages>>1);d.destroy();
+    const R=[];for(const a of[...S].sort((x,y)=>x-y)){const e=Math.min(a+65536,b.size),l=R.at(-1);l&&l[1]==a?l[1]=e:R.push([a,e])}const h=new TextEncoder().encode(JSON.stringify(R));return new Blob([new Uint32Array([h.length]),h,...R.map(([x,y])=>b.slice(x,y))]);
+  },
   async unpack({buf}){const o=await ungz(buf);await DB.puts('pages',Object.entries(o));return 1}
 };
 if(self.importScripts){
