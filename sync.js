@@ -94,7 +94,9 @@ async function odRen(f,to){if(!LINK||!OD.key())return;const r=await OD.rec();if(
 /* 화면 */
 const ODT={off:'원드라이브 연결하기',todo:'필기 저장됨 · 곧 자동백업',up:'자동백업 중…',ok:'자동백업 완료',wait:'인터넷 없음 · 연결되면 자동백업',login:'자동백업 멈춤 · 다시 연결하기',bad:'자동백업 실패 · 곧 다시 시도'},
   odText=()=>{const s=OD.key()?OD.st:'off',t=OD.r?.at;return s=='up'&&OD.n?`받는 중 ${OD.n}`:ODT[s]+(s=='ok'&&t?' · '+new Date(t).toLocaleTimeString('ko',{hour:'numeric',minute:'2-digit'}):'')};
-function paintOd(){const b=$('od');if(!b)return;for(const e of[b,$('ods')]){e.hidden=!LINK;e.textContent=odText();e.dataset.s=OD.key()?OD.st:'off'}}
+function paintOd(){const b=$('od');if(!b)return;for(const e of[b,$('ods')]){e.hidden=!LINK;e.textContent=odText();e.dataset.s=OD.key()?OD.st:'off'}const m=$('odm');if(m)m.innerHTML=odEmpty()}
+/* 노트가 하나도 없을 때 이유와 할 일을 크게 */
+function odEmpty(){if(!LINK)return'';const k=OD.key();return !k?'<b>이 기기는 아직 원드라이브에 연결되지 않았습니다.</b><br>다른 기기에서 쓰던 노트를 보려면 한 번 연결해 주세요.<br><button class="main" data-od>원드라이브 연결하기</button>':OD.st=='login'?'<b>원드라이브 연결이 끊겼습니다.</b><br><button class="main" data-od>다시 연결하기</button>':OD.st=='ok'?'':`<b>${esc(OD.st=='up'||OD.st=='todo'?'원드라이브에서 노트를 받는 중입니다':odText())}</b><br>${OD.n||''}${OD.err?' ('+esc(OD.err)+')':''}<br>이 화면을 켜 두시면 차례로 나타납니다.`}
 async function odBox(){
   if(!OD.key()||OD.st=='login')return odLink();const r=await OD.rec();
   const v=await dlg(`<h2>원드라이브</h2><p>${odText()}${OD.err?` (${esc(OD.err)})`:''}</p><p>원드라이브의 ‘앱’ 폴더 안에 저장됩니다. 앱에서 지운 노트는 원드라이브 휴지통으로 갑니다.</p><label>PDF에 넣을 페이지<select name="m" id="om"><option value="all">전체 페이지</option><option value="ink" ${r.mode=='ink'?'selected':''}>필기가 있는 페이지만</option></select></label><label>할 일<select name="a" id="oa"><option value="go">지금 모두 맞추기</option><option value="off">이 기기의 연결 끊기(파일은 남음)</option></select></label>`);if(!v)return;
@@ -102,9 +104,12 @@ async function odBox(){
 }
 async function odLink(){
   const old=OD.key(),k=OD.st=='login'&&old||[...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,'0')).join(''),d=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(k)))].map(x=>x.toString(16).padStart(2,'0')).join(''),c=String(parseInt(d.slice(0,8),16)%10000).padStart(4,'0');
-  setTimeout(()=>{const a=$('olk');if(a)a.href=LINK+'/login?d='+d});
-  const v=await dlg(`<h2>원드라이브 연결</h2><p>1. 아래를 눌러 마이크로소프트에 로그인합니다.</p><p><a id="olk" class="big" target="_blank" rel="noopener">로그인 창 열기</a></p><p>2. 거기에 나온 숫자가 <b class="num">${c}</b> 와 같으면 연결을 누릅니다.</p><p>3. 이 화면으로 돌아와 ‘연결 확인’을 누릅니다.</p>`,'연결 확인');if(!v)return;
+  setTimeout(()=>{const a=$('olk');if(a){a.href=LINK+'/login?d='+d;a.onclick=()=>localStorage.setItem('jin-od-p',JSON.stringify({k,t:Date.now()}))}});
+  const v=await dlg(`<h2>원드라이브 연결</h2><p>1. 아래를 눌러 마이크로소프트에 로그인합니다.</p><p><a id="olk" class="big" target="_blank" rel="noopener">로그인 창 열기</a></p><p>2. 거기에 나온 숫자가 <b class="num">${c}</b> 와 같으면 연결을 누릅니다.</p><p>3. 이 화면으로 돌아와 ‘연결 확인’을 누릅니다.</p>`,'연결 확인');if(OD.key()==k&&OD.st!='login'){return}if(!v)return;localStorage.removeItem('jin-od-p');
   localStorage.setItem('jin-od',k);OD.tok=null;say('연결을 확인하는 중…',60000);for(let i=0;i<8;i++){try{await odToken(true);$('msg').hidden=true;OD.set('todo');sync({pull:1,leave:1});return}catch(e){await nap(self.ODFAST?50:8000)}}
   if(!old)localStorage.removeItem('jin-od');$('msg').hidden=true;OD.set(old?'login':'off');dlg('<h2>아직 연결되지 않았습니다</h2><p>로그인 창에서 ‘연결’까지 눌렀는지 확인하고 다시 해 주세요.</p>');
 }
-addEventListener('online',()=>sync({pull:1}));addEventListener('visibilitychange',()=>{if(!document.hidden)sync({pull:1});else setTimeout(()=>sync(),50)});
+/* 로그인 창에 다녀오는 사이 앱이 새로 떠도(아이패드) 이어서 연결한다. 15분까지 */
+let odW=false;async function odResume(){if(odW)return;let p;try{p=JSON.parse(localStorage.getItem('jin-od-p'))}catch{}if(!p)return;if(Date.now()-p.t>9e5)return localStorage.removeItem('jin-od-p');odW=true;
+  try{for(let i=0;i<12&&!document.hidden;i++){const r=await fetch(LINK+'/token',{headers:{authorization:'Bearer '+p.k}}).catch(()=>0);if(!localStorage.getItem('jin-od-p'))return;if(r&&r.ok){OD.tok=await r.json();localStorage.setItem('jin-od',p.k);localStorage.removeItem('jin-od-p');OD.set('todo');if($('olk'))$('dlg').close();say('원드라이브에 연결했습니다',4000);sync({pull:1,leave:1});return}await nap(self.ODFAST?100:8000)}}finally{odW=false}}
+addEventListener('online',()=>sync({pull:1}));addEventListener('visibilitychange',()=>{if(!document.hidden){odResume();sync({pull:1})}else setTimeout(()=>sync(),50)});

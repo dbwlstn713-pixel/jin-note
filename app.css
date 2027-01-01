@@ -22,7 +22,7 @@ svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-wi
 #list{padding-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:22px 18px}
 .card{position:relative}.card,.fd,.tr{-webkit-touch-callout:none;touch-action:pan-y}.card .th{display:block;width:100%;aspect-ratio:3/4;padding:0;border-radius:4px;background:#fff center top/cover no-repeat;border:1.5px solid var(--ink);overflow:hidden}
 .card b{display:block;font-size:15px;margin-top:8px;overflow-wrap:anywhere;padding-right:40px;user-select:text}.card small{color:var(--dim);font-size:13px}.card .more{position:absolute;right:-6px;bottom:0}
-#empty{padding:60px 0;text-align:center;color:var(--dim);grid-column:1/-1}
+#odm{display:block;color:var(--ink);font-size:17px;line-height:1.7;margin-bottom:22px}#odm:empty{display:none}#odm button{margin-top:12px;padding:0 22px}#empty{padding:60px 0;text-align:center;color:var(--dim);grid-column:1/-1}
 /* 필기 화면 */
 #ed{height:100%;display:flex;flex-direction:column}
 #bar,#fav,#tbar{background:var(--bar);flex:none;border-bottom:1px solid var(--line)}#bar{border-top:4px solid var(--key)}#tbar{display:flex;align-items:center;gap:2px;padding:4px 10px;overflow-x:auto;scrollbar-width:none}#tbar>*{flex:none}
