@@ -22,11 +22,13 @@ async function makePdf(pages,env,tick){
   const op=(k,...v)=>L.PDFOperator.of(k,n(...v)),O=L.PDFOperatorNames;
   // 같은 PDF의 페이지는 한꺼번에 옮겨야 글꼴이 겹쳐 들어가지 않는다
   const got=new Map();for(const{p}of pages)if(p.pdf){if(!got.has(p.pdf.f))got.set(p.pdf.f,[]);got.get(p.pdf.f).push(p.pdf.n-1)}
-  for(const[f,ix]of got){const d=await L.PDFDocument.load(await fileOf(f),{ignoreEncryption:true,updateMetadata:false}),c=await out.copyPages(d,ix);src.set(f,c)}
+  for(const[f,ix]of got){const d=await L.PDFDocument.load(await fileOf(f),{ignoreEncryption:true,updateMetadata:false}).catch(()=>null);src.set(f,!d||d.isEncrypted?null:await out.copyPages(d,ix))}   // 편집이 잠긴 PDF(null)는 화면에 보이는 그림으로 넣는다
   const im=async(key,make)=>{if(!imgs.has(key))imgs.set(key,await out.embedPng(await make()));return imgs.get(key)};
   let k=0;for(const{p,items}of pages){
     let g,M;tick?.(++k,pages.length);
-    if(p.pdf){
+    if(p.pdf&&!src.get(p.pdf.f)){
+      const c=await PDF.raster(p,1700),b=await new Promise(r=>c.toBlob(r,'image/jpeg',.82)),e=await out.embedJpg(await b.arrayBuffer()),w=pmm(p)*72/25.4,h=w*c.height/c.width;c.width=0;g=out.addPage([w,h]);g.drawImage(e,{x:0,y:0,width:w,height:h});M=[w/1000,0,0,-w/1000,0,h];
+    }else if(p.pdf){
       g=out.addPage(src.get(p.pdf.f).shift());const own=((g.getRotation().angle%360)+360)%360,R=(own+(p.rot||0))%360,b=g.getCropBox();if(p.rot)g.setRotation(L.degrees(R));
       const z=(R%180?b.height:b.width)/1000;M=R==0?[z,0,0,-z,b.x,b.y+b.height]:R==90?[0,z,z,0,b.x,b.y]:R==180?[-z,0,0,z,b.x+b.width,b.y]:[0,-z,-z,0,b.x+b.width,b.y+b.height];
     }else{const z=pmm(p)*72/25.4/1000;g=out.addPage([1000*z,p.h*z]);M=[z,0,0,-z,0,p.h*z]}
