@@ -21,7 +21,7 @@ if(self.importScripts){
   importScripts('shape.js','ink.js','sheet.js','store.js','pdf.js');
   self.fileOf=f=>DB.get('files',f);self.fileSrc=async f=>{const b=await fileOf(f);return b&&{size:b.byteLength,all:async()=>b}};const im=new Map;self.env={img:f=>im.get(f)};self.loadImgs=L=>Promise.all([...new Set(L.flat().filter(s=>s.t=='img').map(s=>s.f))].map(async f=>{if(!im.get(f))im.set(f,await createImageBitmap(new Blob([await fileOf(f)])))}));
   onmessage=async e=>{try{postMessage({ok:await BG[e.data.job](e.data.arg)})}catch(x){postMessage({err:String(x.message||x)})}};
-}else self.bgRun=async(job,arg,move)=>{
-  if(!self.NOBG&&self.Worker&&self.OffscreenCanvas)try{return await new Promise((ok,no)=>{const w=new Worker('bgwork.js'),end=()=>w.terminate();w.onmessage=e=>{end();e.data.err?no(Error(e.data.err)):ok(e.data.ok)};w.onerror=e=>{end();no(Error(e.message||'worker'))};w.postMessage({job,arg})})}catch(e){console.warn('bg',job,e.message)}
+}else {self.BGK=new Set;self.bgStop=()=>{for(const f of BGK)f()};self.bgRun=async(job,arg,stop)=>{   // stop: 노트를 열면 멈춰도 되는 일(백업)
+  if(!self.NOBG&&self.Worker&&self.OffscreenCanvas)try{return await new Promise((ok,no)=>{const w=new Worker('bgwork.js'),kill=()=>{end();no(Object.assign(Error('hold'),{s:'hold'}))},end=()=>{BGK.delete(kill);w.terminate()};if(stop)BGK.add(kill);w.onmessage=e=>{end();e.data.err?no(Error(e.data.err)):ok(e.data.ok)};w.onerror=e=>{end();no(Error(e.message||'worker'))};w.postMessage({job,arg})})}catch(e){if(e.s=='hold')throw e;console.warn('bg',job,e.message)}
   return BG[job](arg);
-};
+}};

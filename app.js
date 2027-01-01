@@ -21,16 +21,21 @@ function touch(pid){if(pid){dirty.add(pid);snaps.delete(pid)}metaDirty=true;clea
 /* 페이지마다 필기한 날짜(n.wd)를 남긴다: 나중에 기간을 정해 손풀이를 찾을 때 쓴다 */
 const today=()=>{const d=new Date;return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 async function flush(){
-  if(!N)return;const n=N,D=[...dirty];dirty.clear();clearTimeout(dT);
+  if(!N)return;while(lateP.size)await Promise.all(lateP);if(!N)return;const n=N,D=[...dirty];dirty.clear();clearTimeout(dT);
   try{for(const d of D){const v=IT.get(d)||[];await DB.put('pages',d,v);n.cnt[d]=v.length;const k=today(),w=(n.wd=n.wd||{})[d]=n.wd[d]||[];if(!w.includes(k))w.push(k);const t=v.filter(s=>s.t=='txt').map(s=>s.x).join(' ');if(t)n.txt[d]=t;else delete n.txt[d]}
-    if(metaDirty||D.length){metaDirty=viewDirty=false;edited=true;n.m=Date.now();n.pages=P;await DB.put('notes',n.id,n);odSoon()}else if(viewDirty){viewDirty=false;n.pages=P;await DB.put('notes',n.id,n)}saveErr=false}
+    if(metaDirty||D.length){metaDirty=viewDirty=false;edited=true;n.m=Date.now();n.pages=P;await DB.put('notes',n.id,n);odSoon()}else if(viewDirty){viewDirty=false;await DB.patch('notes',n.id,m=>{m.view=n.view;if(n.th)m.th=n.th})}saveErr=false}
   catch(e){D.forEach(d=>dirty.add(d));if(!saveErr)say('저장하지 못했습니다. 저장 공간을 확인하고 노트를 내보내 두세요.',6000);saveErr=true}
 }
-addEventListener('visibilitychange',()=>{if(document.hidden){if(N)N.view={...V,w:W};viewDirty=!!N;flush()}});addEventListener('pagehide',()=>flush());
+addEventListener('visibilitychange',()=>{if(document.hidden){if(N)N.view={...V,w:W};viewDirty=!!N;flush()}});addEventListener('pagehide',()=>flush());addEventListener('blur',()=>{if(dirty.size||metaDirty)flush()});
 let mT;function say(t,ms=2200){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(mT);mT=setTimeout(()=>$('msg').hidden=true,ms)}
+/* 아직 읽지 못한 쪽에 쓴 획. 빈 쪽으로 여기고 덮어쓰면 원래 필기가 사라지므로, 읽은 것 뒤에 붙인다 */
+const lateP=new Set;function late(no,ch,rec){
+  const n=N,was=new Set(no.map(p=>p.id)),q=loadAll(no).then(()=>{if(N!=n)return;change(ch.map(([d,a])=>[d,was.has(d)?[...IT.get(d),...a]:a]),rec);render()}).catch(()=>say('원래 필기를 읽지 못해 방금 쓴 것을 저장하지 않았습니다. 노트를 다시 열어 주세요.',6000)).finally(()=>lateP.delete(q));lateP.add(q);
+}
 /* 되돌리기 */
 function change(ch,rec=true){                 // ch: [[pid, 새 항목들]…]
   if(N?.lz)return;                           // 필기를 아직 받는 중
+  const no=ch.filter(([d])=>!IT.has(d)).map(([d])=>({id:d}));if(no.length){late(no,ch,rec);return}   // 원래 필기를 읽기 전에 쓴 것: 읽은 뒤에 얹는다
   const e=ch.map(([d,a])=>({d,b:IT.get(d)||[],a}));for(const c of e){IT.set(c.d,c.a);touch(c.d)}if(rec){undoL.push({ch:e});if(undoL.length>300)undoL.shift();redoL=[]}btns();
 }
 function repage(n,rec=true){if(N?.lz)return;if(rec){undoL.push({pg:[P,n]});redoL=[]}P=n;layout();touch();btns();keep();soon();if(!$('pages').hidden)thumbs()}
@@ -100,7 +105,7 @@ const wid=(o,p,a,b)=>{if(S.press===false)p=.5;                       // 펜 종�
   if(o.y=='gel'||o.y=='mark'||!o.pr)return o.w;if(o.y=='foun')return o.w*(.25+1.6*Math.pow(p,1.1));if(o.y=='brush')return o.w*(.1+2.3*Math.pow(p,1.5));return o.w*(.6+.8*Math.pow(p,.8))};
 const SM=[.9,.62,.38];
 function begin(e){
-  rect();const w=wpt(e),i=pageAt(w[1]),q=loc(w,i),t=S.tool,p=e.pointerType=='mouse'||!e.pressure?.5:e.pressure;if(q[0]<-40||q[0]>PW+40)return false;
+  rect();const w=wpt(e),i=pageAt(w[1]),q=loc(w,i),t=S.tool,p=e.pointerType=='mouse'||!e.pressure?.5:e.pressure;if(!N||q[0]<-40||q[0]>PW+40)return false;if(t=='era'&&!IT.has(P[i].id)){items(i);return false}
   cur={id:e.pointerId,i,pid:P[i].id,tool:t,t0:performance.now(),t:[[e.clientX,e.clientY,performance.now()]],last:q,pr:p,at:q,far:0,ty:e.pointerType};
   const o=S[t];
   if(t=='era'){cur.b=items(i);rub(q,q)}

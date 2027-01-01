@@ -7,7 +7,7 @@ const DB={
   raw(s,k){return this.tx(s,'readonly',o=>o.get(k))},
   puts(s,E){return this.tx(s,'readwrite',o=>{for(const[k,v]of E)o.put(v,k)})},
   patch(s,k,f){return this.tx(s,'readwrite',o=>{const r=o.get(k);r.onsuccess=()=>{if(r.result){f(r.result);o.put(r.result,k)}}})},
-  put(s,k,v){if(s=='files'&&v?.byteLength>1e6)v=new Blob([v]);return this.tx(s,'readwrite',o=>o.put(v,k))},
+  put(s,k,v){if(s=='notes'&&(v.ink||v.inkAll)){const{ink,inkAll,...o}=v;v=o}if(s=='files'&&v?.byteLength>1e6)v=new Blob([v]);return this.tx(s,'readwrite',o=>o.put(v,k))},
   del(s,k){return this.tx(s,'readwrite',o=>{for(const i of[].concat(k))o.delete(i)})},
   all(s){return this.tx(s,'readonly',o=>o.getAll())}
 };

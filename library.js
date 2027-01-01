@@ -173,7 +173,7 @@ function tabs(){
   e.innerHTML=`<button class="thm" data-home aria-pressed="${!N}" aria-label="노트 목록"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>`+TB.map(t=>`<div class="tab" data-tab="${t.id}" aria-selected="${N?.id==t.id}"><button class="tt">${esc(t.t)}</button><button class="txx" aria-label="${esc(t.t)} 탭 닫기">×</button></div>`).join('')+'<button class="thm" data-plus aria-label="다른 노트 열기">＋</button>';
   e.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
-async function openTab(id){if(sw||N?.id==id)return;sw=true;try{const had=!!N;await leave();const n=await DB.get('notes',id);if(!n||n.del){TB=TB.filter(t=>t.id!=id);N=null;sw=false;return shelf()}await openNote(n);if(had)sync({leave:1})}finally{sw=false}}
+async function openTab(id){if(sw||N?.id==id)return;sw=true;try{const had=!!N;await leave();const n=await DB.get('notes',id);if(!n||n.del){TB=TB.filter(t=>t.id!=id);N=null;sw=false;return shelf()}await openNote(n)}finally{sw=false}}
 async function shutTab(id){const i=TB.findIndex(t=>t.id==id);if(i<0||sw)return;TB.splice(i,1);TS.delete(id);if(N?.id!=id)return tabs();const t=TB[i]||TB[i-1];return t?openTab(t.id):shelf()}
 {const e=$('tabs');let d;
 e.onclick=v=>{if(d?.on){d=null;return}const b=v.target.closest('button');if(!b)return;if('home'in b.dataset)return N&&shelf();if('plus'in b.dataset)return pop(b,'<div class="col"><button data-a="l">목록에서 고르기</button><button data-a="n">새 노트</button><button data-a="p">PDF 열기</button></div>',async q=>{shutPop();if(q.a=='p')return $('openPdf').onclick();if(N)await shelf();if(q.a=='n')$('newNote').onclick()});const id=b.parentNode.dataset.tab;b.className=='txx'?shutTab(id):openTab(id)};
@@ -183,16 +183,18 @@ e.onpointerdown=v=>{const t=v.target.closest('.tab');d=t&&v.button==0&&v.pointer
 e.onpointermove=v=>{if(!d||!v.buttons)return;if(!d.on&&Math.abs(v.clientX-d.x)<8)return;if(!d.on){d.on=1;e.setPointerCapture(v.pointerId)}const o=document.elementFromPoint(v.clientX,e.getBoundingClientRect().top+15)?.closest?.('.tab')?.dataset.tab;if(!o||o==d.id)return;const a=TB.findIndex(t=>t.id==d.id),b=TB.findIndex(t=>t.id==o),q=e.querySelector(`[data-tab="${o}"]`).getBoundingClientRect();if(b>a?v.clientX<q.left+q.width/2:v.clientX>q.left+q.width/2)return;TB.splice(b,0,TB.splice(a,1)[0]);tabs()};
 e.onpointerup=()=>{const k=d;if(k?.on)setTimeout(()=>{if(d==k)d=null});else if(d)d=null}}
 async function openNote(n){
-  const lz=n.lz;N=n;P=n.pages;IT=new Map;undoL=[];redoL=[];const k=TS.get(n.id);if(k&&k.m==n.m){undoL=k.u;redoL=k.r}sel=null;dirty.clear();edited=metaDirty=viewDirty=false;snaps.clear();layout();
-  if(!TB.some(t=>t.id==n.id))TB.push({id:n.id,t:n.t});$('lib').hidden=true;$('ed').hidden=false;$('pages').hidden=true;PS.clear();pMode=false;tabs();bar();btns();size();
+  const lz=n.lz;N=n;bgStop();BC?.postMessage({id:n.id,w:WID});P=n.pages;IT=new Map;undoL=[];redoL=[];const k=TS.get(n.id);if(k&&k.m==n.m){undoL=k.u;redoL=k.r}sel=null;dirty.clear();edited=metaDirty=viewDirty=false;snaps.clear();layout();
+  if(!TB.some(t=>t.id==n.id))TB.push({id:n.id,t:n.t});$('lib').hidden=true;$('ed').hidden=false;$('pages').hidden=true;PS.clear();pMode=false;tabs();bar();btns();size();paintOd();
   const v=n.view;if(v){V.s=v.s*(v.w?W/v.w:1);V.x=v.x;V.y=v.y*(v.w?W/v.w:1)}else{V.s=Math.min((W-28)/PW,1.5);V.y=14}keep();render();try{localStorage.setItem('jin-open',n.id)}catch{}
   if(!lz)return;say('필기를 받는 중…',600000);      // 교재는 먼저 보이고, 필기는 받는 대로 얹는다
   try{await inkOf(n,()=>{if(N?.id==n.id){$('msg').hidden=true;loading.clear();render()}});if(N?.id==n.id){delete N.lz;loading.clear();$('msg').hidden=true;render();if(!$('pages').hidden)thumbs()}}
   catch(e){console.warn('ink',e);if(N?.id!=n.id)return;$('msg').hidden=true;TB=TB.filter(t=>t.id!=n.id);await shelf();return dlg('<h2>아직 열 수 없습니다</h2><p>이 노트의 필기를 처음 받으려면 인터넷과 원드라이브 연결이 필요합니다. 연결을 확인하고 다시 열어 주세요.</p>')}
 }
+/* 같은 노트를 창 두 개에서 쓰면 서로 덮어쓴다: 나중에 연 창에서만 쓴다 */
+const WID=uid(),BC=self.BroadcastChannel?new BroadcastChannel('jin-note'):null;if(BC)BC.onmessage=async e=>{const{id,w}=e.data;if(w==WID||N?.id!=id)return;TB=TB.filter(t=>t.id!=id);await shelf();say('이 노트를 다른 창에서 열어 여기서는 닫았습니다.',6000)};
 /* 지금 노트를 저장하고 놓는다 */
 async function leave(){
-  if($('tx')&&!$('tx').hidden)$('tx').blur();if(!N)return;N.view={...V,w:W};viewDirty=true;if(dirty.size||metaDirty)await flush();if(edited)metaDirty=true;
+  if($('tx')&&!$('tx').hidden)$('tx').blur();if(!N)return;while(lateP.size)await Promise.all(lateP);N.view={...V,w:W};viewDirty=true;if(dirty.size||metaDirty)await flush();if(edited)metaDirty=true;
   if((edited||!N.th)&&!N.lz)try{const c=document.createElement('canvas'),p=P[0];c.width=300;c.height=Math.min(420,p.h*.3);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,300,420);if(p.pdf)x.drawImage(bgOf(p)?.c||await PDF.raster(p,300),0,0,300,p.h*.3);x.scale(.3,.3);if(!p.pdf)paper(x,p);await loadAll([p]);IT.get(p.id).forEach(s=>draw(x,s,env));N.th=c.toDataURL('image/jpeg',.7)}catch{}
   await flush();unsel();TS.set(N.id,{u:undoL,r:redoL,m:N.m});N=null;$('msg').hidden=true;
 }
