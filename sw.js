@@ -2,4 +2,4 @@
 const C='jin-note-1',CDN='https://cdnjs.cloudflare.com/';
 self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const u=e.request.url;if(e.request.method!='GET'||!(u.startsWith(self.registration.scope)||u.startsWith(CDN)))return;
-  e.respondWith((async()=>{const c=await caches.open(C),h=await c.match(e.request,{ignoreSearch:true});if(u.startsWith(CDN)&&h)return h;try{const r=await fetch(e.request);if(r.ok)c.put(e.request,r.clone());return r}catch(x){if(h)return h;throw x}})())});
+  e.respondWith((async()=>{const c=await caches.open(C),h=await c.match(e.request,{ignoreSearch:true});if(u.startsWith(CDN)&&h)return h;try{const r=await fetch(e.request,u.startsWith(CDN)?{}:{cache:"no-cache"});if(r.ok)c.put(e.request,r.clone());return r}catch(x){if(h)return h;throw x}})())});

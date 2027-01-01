@@ -106,7 +106,7 @@ function still(){                            // 잠깐 멈추면 도형으로
   cur.k0=cur.k=k;cur.hold=z;show();
 }
 function tag(c,k,q){                         // 딱 멈춘 각도를 펜 옆에 보여 준다
-  if(k.k!='line')return;const d=incl(k.p[0],k.p[1]);if(d==null)return;const z=1/V.s,t=d+'°';q=q||k.p[1];c.save();c.setLineDash([]);c.globalAlpha=1;c.font=`700 ${15*z}px sans-serif`;const w=c.measureText(t).width+14*z,x=q[0]+18*z,y=q[1]-38*z;c.fillStyle='#463d78';c.fillRect(x,y,w,25*z);c.fillStyle='#fff';c.fillText(t,x+7*z,y+18*z);c.restore();
+  if(k.k!='line')return;const d=incl(k.p[0],k.p[1]);if(d==null)return;const z=1/V.s,t=d+'°';q=q||k.p[1];c.save();c.setLineDash([]);c.globalAlpha=1;c.font=`700 ${15*z}px sans-serif`;const w=c.measureText(t).width+14*z,x=q[0]+18*z,y=q[1]-38*z;c.fillStyle='#111';c.fillRect(x,y,w,25*z);c.fillStyle='#fff';c.fillText(t,x+7*z,y+18*z);c.restore();
 }
 const show=()=>{wipe(L);wipe(T);on(L,cur.i);const{p,...s}=cur.s;$('live').style.opacity=1;draw(L,{...s,k:cur.k});tag(L,cur.k)};
 function move(e){
@@ -145,7 +145,7 @@ function rub(a,b){
   for(let i=0;i<all.length;i++){const s=all[i],hit=!s.lock&&!isObj(s)&&!(S.era.hi&&s.t!='hi')&&meet(bbox(s),bb)&&brushed(s,a,b,r);
     if(!hit){if(n)n.push(s);continue}n=n||all.slice(0,i);const whole=!part||s.t=='tape'||s.k||plain(s),m=s.w+4,u=whole?bbox(s):[bb[0]-m,bb[1]-m,bb[2]+m,bb[3]+m];re=re?[Math.min(re[0],u[0]),Math.min(re[1],u[1]),Math.max(re[2],u[2]),Math.max(re[3],u[3])]:u;if(part&&s.t!='tape')n.push(...cut(s,a,b,r))}
   if(n){IT.set(cur.pid,n);snaps.delete(cur.pid);patch(cur.i,re)}
-  wipe(T);on(T,cur.i);T.strokeStyle='#665c9b';T.lineWidth=1.5/V.s;T.beginPath();T.arc(b[0],b[1],r,0,TAU);T.stroke();
+  wipe(T);on(T,cur.i);T.strokeStyle='#d9261c';T.lineWidth=1.5/V.s;T.beginPath();T.arc(b[0],b[1],r,0,TAU);T.stroke();
 }
 function patch(i,b){                         // 한 페이지의 네모난 자리만 다시 그린다
   const z=V.s*dpr,x0=Math.max(0,Math.floor(b[0]*z+V.x*dpr)-1),y0=Math.max(0,Math.floor((b[1]+Y[i])*z+V.y*dpr)-1),x1=Math.min(B.canvas.width,Math.ceil(b[2]*z+V.x*dpr)+1),y1=Math.min(B.canvas.height,Math.ceil((b[3]+Y[i])*z+V.y*dpr)+1);if(x1<=x0||y1<=y0)return;
@@ -172,7 +172,7 @@ function lasDraw(){lasR=0;const n=performance.now();X.setTransform(dpr,0,0,dpr,0
     else for(const[w,c]of[[13,'#ff3b3030'],[8,'#ff3b3066'],[5,'#ff3b30'],[1.8,'#fff']]){X.strokeStyle=c;X.lineWidth=w;pathOf(X,l.p);X.stroke()}}
   X.globalAlpha=1;if(las.length)lasR=requestAnimationFrame(lasDraw)}
 /* ── 올가미와 고르기 ── */
-function lasso(){wipe(L);on(L,cur.i);$('live').style.opacity=1;L.strokeStyle='#665c9b';L.lineWidth=1.8/V.s;L.setLineDash([7/V.s,5/V.s]);const p=cur.P;if(S.las.m=='box'){const a=p[0],b=p[p.length-1];L.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}else{L.beginPath();p.forEach((q,i)=>i?L.lineTo(...q):L.moveTo(...q));L.stroke()}L.setLineDash([])}
+function lasso(){wipe(L);on(L,cur.i);$('live').style.opacity=1;L.strokeStyle='#d9261c';L.lineWidth=1.8/V.s;L.setLineDash([7/V.s,5/V.s]);const p=cur.P;if(S.las.m=='box'){const a=p[0],b=p[p.length-1];L.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1])}else{L.beginPath();p.forEach((q,i)=>i?L.lineTo(...q):L.moveTo(...q));L.stroke()}L.setLineDash([])}
 function catchSel(c,small){
   wipe(L);const all=items(c.i);if(small){const s=hitItem(c.i,c.at);return s?select(c.i,[s]):unsel()}
   let p=c.P;if(S.las.m=='box'){const a=p[0],b=p[p.length-1];p=[a,[b[0],a[1]],b,[a[0],b[1]]]}
@@ -190,9 +190,9 @@ const mid=b=>[(b[0]+b[2])/2,(b[1]+b[3])/2],turnAt=(q,c,r)=>{const C=Math.cos(r),
 const pads=()=>{const g=9/V.s,b=[sel.b[0]-g,sel.b[1]-g,sel.b[2]+g,sel.b[3]+g],c=mid(b),t=q=>turnAt(q,c,sel.r),o={tl:t([b[0],b[1]]),tr:t([b[2],b[1]]),br:t([b[2],b[3]]),bl:t([b[0],b[3]]),rot:t([c[0],b[1]-34/V.s])};if(one()?.t=='txt')o.side=t([b[2],c[1]]);return o};
 const knobby=()=>{const s=one();if(s)return s.k&&!s.lock?[s]:null;const A=[...sel.set],g=A[0]?.g;if(!g||A.some(x=>x.g!=g||x.lock))return null;const C=A.filter(x=>x.k?.k=='curve');return C.length&&C.length<5?C:null};
 function marks(){
-  wipe(K);if(!sel||sel.M)return;on(K,sel.i);const z=1/V.s,h=pads(),s=knobby();K.lineWidth=1.6*z;K.strokeStyle='#665c9b';K.setLineDash([6*z,4*z]);K.beginPath();[h.tl,h.tr,h.br,h.bl].forEach((q,i)=>i?K.lineTo(...q):K.moveTo(...q));K.closePath();if(!(s&&sel.auto))K.stroke();K.setLineDash([]);
+  wipe(K);if(!sel||sel.M)return;on(K,sel.i);const z=1/V.s,h=pads(),s=knobby();K.lineWidth=1.6*z;K.strokeStyle='#d9261c';K.setLineDash([6*z,4*z]);K.beginPath();[h.tl,h.tr,h.br,h.bl].forEach((q,i)=>i?K.lineTo(...q):K.moveTo(...q));K.closePath();if(!(s&&sel.auto))K.stroke();K.setLineDash([]);
   const dot=(q,r,f)=>{K.beginPath();K.arc(q[0],q[1],r*z,0,TAU);K.fillStyle=f;K.fill();K.stroke()};if([...sel.set].every(x=>x.lock))return;
-  if(!(s&&sel.auto)){const m=turnAt([mid(sel.b)[0],sel.b[1]-9*z],mid(sel.b),sel.r);K.beginPath();K.moveTo(...m);K.lineTo(...h.rot);K.stroke();dot(h.rot,7,'#f4d9ac');for(const k of['tl','tr','br','bl'])dot(h[k],6,'#665c9b');if(h.side)dot(h.side,6,'#fff')}
+  if(!(s&&sel.auto)){const m=turnAt([mid(sel.b)[0],sel.b[1]-9*z],mid(sel.b),sel.r);K.beginPath();K.moveTo(...m);K.lineTo(...h.rot);K.stroke();dot(h.rot,7,'#fff');for(const k of['tl','tr','br','bl'])dot(h[k],6,'#111');if(h.side)dot(h.side,6,'#fff')}
   if(s){K.lineWidth=2*z;for(const c of s)knobs(c.k).forEach(q=>dot(q,7,'#fff'))}
 }
 function grabSel(e){                          // 고른 것을 잡았으면 true
@@ -212,7 +212,7 @@ function slideSel(e){
   paintSel();
 }
 function warp(M){sel.N=new Map([...sel.set].map(s=>[s,s.lock?s:xf(s,M)]));paintSel()}
-function paintSel(){if(!sel.M){sel.M=true;hide=sel.set;render();wipe(K)}wipe(L);$('live').style.opacity=1;on(L,sel.i);for(const s of items(sel.i))if(sel.set.has(s))draw(L,sel.N.get(s)||s,env);const d=sel.d;if(d?.m=='knob'){const z=1/V.s;L.save();L.setLineDash([5*z,5*z]);L.lineWidth=1.4*z;L.strokeStyle='#d98a1f';if(d.g){const[a,h]=d.g;L.beginPath();h?(L.moveTo(0,a[1]),L.lineTo(PW,a[1])):(L.moveTo(a[0],0),L.lineTo(a[0],P[sel.i].h));L.stroke()}L.restore();const k=sel.N.get(d.s).k;if(d.t&&k.k!='line'){L.beginPath();L.arc(d.t[0],d.t[1],8*z,0,TAU);L.fillStyle='#f4d9ac';L.fill();L.lineWidth=2*z;L.strokeStyle='#665c9b';L.stroke()}if(d.s.k.k=='line'&&d.n!=1)tag(L,k,knobs(k)[d.n])}}
+function paintSel(){if(!sel.M){sel.M=true;hide=sel.set;render();wipe(K)}wipe(L);$('live').style.opacity=1;on(L,sel.i);for(const s of items(sel.i))if(sel.set.has(s))draw(L,sel.N.get(s)||s,env);const d=sel.d;if(d?.m=='knob'){const z=1/V.s;L.save();L.setLineDash([5*z,5*z]);L.lineWidth=1.4*z;L.strokeStyle='#d9261c';if(d.g){const[a,h]=d.g;L.beginPath();h?(L.moveTo(0,a[1]),L.lineTo(PW,a[1])):(L.moveTo(a[0],0),L.lineTo(a[0],P[sel.i].h));L.stroke()}L.restore();const k=sel.N.get(d.s).k;if(d.t&&k.k!='line'){L.beginPath();L.arc(d.t[0],d.t[1],8*z,0,TAU);L.fillStyle='#fff';L.fill();L.lineWidth=2*z;L.strokeStyle='#d9261c';L.stroke()}if(d.s.k.k=='line'&&d.n!=1)tag(L,k,knobs(k)[d.n])}}
 function dropSel(ok){
   const d=sel.d;sel.d=null;if(!sel.M){if(ok&&d&&d.far<6&&d.m!='knob')menu();return}hide=null;sel.M=false;wipe(L);const N2=sel.N;sel.N=null;if(!ok){marks();return render()}
   const i=sel.i,A=items(i).map(s=>N2.get(s)||s),moved=[...sel.set].map(s=>N2.get(s)||s),c=mid(unite(moved)),j=pageAt(c[1]+Y[i]);sel.auto=false;
