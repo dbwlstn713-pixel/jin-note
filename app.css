@@ -27,6 +27,9 @@ body{display:flex;flex-direction:column}body>section{flex:1;min-height:0}
 #list{padding-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:22px 18px}
 .card{position:relative}.card,.fd,.tr{-webkit-touch-callout:none;touch-action:pan-y}.card .th{display:block;width:100%;aspect-ratio:3/4;padding:0;border-radius:4px;background:#fff center top/cover no-repeat;border:1.5px solid var(--ink);overflow:hidden}
 .card b{display:block;font-size:15px;margin-top:8px;overflow-wrap:anywhere;padding-right:40px;user-select:text}.card small{color:var(--dim);font-size:13px}.card .more{position:absolute;right:-6px;bottom:0}
+/* 여러 노트 고르기 */
+.pick .card,.pick .card *{user-select:none;-webkit-user-select:none}.pick .card .more{visibility:hidden}.pick .card{cursor:pointer}.pick .card::after{content:"";position:absolute;left:8px;top:8px;width:30px;height:30px;border-radius:50%;border:2px solid #111;background:#fffe;pointer-events:none}.pick .card.on::after{content:"✓";background:#d9261c;border-color:#d9261c;color:#fff;font:800 19px/26px sans-serif;text-align:center}.pick .card.on .th{outline:4px solid #d9261c;outline-offset:1px}
+#pkb{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px max(14px,2vw) calc(8px + env(safe-area-inset-bottom,0px));background:#111;color:#fff}#pkb b{min-width:86px;font-size:16px;margin-right:auto}#pkb button{color:#fff;background:#333;padding:0 14px;font-size:15px}#pkb button:disabled{opacity:.4}#pkb .bad{background:#d9261c}#pkb .end{background:transparent;border:1.5px solid #fff}
 #odm{display:block;color:var(--ink);font-size:17px;line-height:1.7;margin-bottom:22px}#odm:empty{display:none}#odm button{margin-top:12px;padding:0 22px}#empty{padding:60px 0;text-align:center;color:var(--dim);grid-column:1/-1}
 /* 필기 화면 */
 #ed{height:100%;display:flex;flex-direction:column}
