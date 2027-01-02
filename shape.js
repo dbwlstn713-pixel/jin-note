@@ -74,10 +74,14 @@ function guess(raw){
   let[p,len]=even(raw,72);p=p.map((q,i)=>i&&i<71?[(p[i-1][0]+2*q[0]+p[i+1][0])/4,(p[i-1][1]+2*q[1]+p[i+1][1])/4]:q);
   const a=p[0],b=p[71],X=p.map(q=>q[0]),Y=p.map(q=>q[1]),w=Math.max(...X)-Math.min(...X),h=Math.max(...Y)-Math.min(...Y),D=Math.hypot(w,h);
   if(D*V.s<16)return null;
-  const gap=dist(a,b),far=p.map(q=>off(q,a,b)).sort((x,y)=>x-y),dev=far[71];
-  // 직선을 가장 먼저: 떨림을 고르고 양 끝의 작은 꺾임을 뺀 뒤, 휜 정도가 길이의 12%보다 작으면 모두 직선
-  {let t=p;for(let n=0;n<6;n++)t=t.map((q,i)=>i&&i<71?[(t[i-1][0]+2*q[0]+t[i+1][0])/4,(t[i-1][1]+2*q[1]+t[i+1][1])/4]:q);const u=t[5],v=t[66],c=dist(u,v);let l=0;for(let i=6;i<67;i++)l+=dist(t[i-1],t[i]);
-    const e=t.slice(5,67).map(q=>((v[0]-u[0])*(u[1]-q[1])-(u[0]-q[0])*(v[1]-u[1]))/(c||1)),hi=Math.max(0,...e),lo=Math.min(0,...e);if(c>.88*l&&hi-lo<.125*c&&gap>.8*c&&Math.max(...p.map(q=>off(q,a,b)))<.15*gap)return{k:'line',p:[a,level(a,b,2)]}}
+  const gap=dist(a,b);
+  // 직선을 가장 먼저: 양 끝의 떨림과 작은 꺾임을 뺀 뒤, 휜 정도가 길이의 12%보다 작으면 모두 직선.
+  // 짧은 선은 펜을 멈춘 동안의 떨림이 모양을 망치므로 화면에서 6px까지 빼고, 휜 것도 4.5px까지 봐준다
+  {const z=dist(raw[0],last),r1=Math.max(r0,Math.min(6/V.s,.3*z));let n=raw.length-1,m=0;while(n>2&&dist(raw[n-1],last)<r1)n--;while(m<n-2&&dist(raw[m+1],raw[0])<Math.min(2.5/V.s,.1*z))m++;
+    let t=even([raw[0],...raw.slice(m+1,n+1)],72)[0];for(let k=0;k<7;k++)t=t.map((q,i)=>i&&i<71?[(t[i-1][0]+2*q[0]+t[i+1][0])/4,(t[i-1][1]+2*q[1]+t[i+1][1])/4]:q);
+    const g=dist(t[0],t[71]),u=t[5],v=t[66],c=dist(u,v),few=Math.min(4.5/V.s,.25*c);let l=0;for(let i=6;i<67;i++)l+=dist(t[i-1],t[i]);
+    const e=t.slice(5,67).map(q=>((v[0]-u[0])*(u[1]-q[1])-(u[0]-q[0])*(v[1]-u[1]))/(c||1)),hi=Math.max(0,...e),lo=Math.min(0,...e);
+    if(c>.88*l&&hi-lo<Math.max(.125*c,few)&&g>.8*c&&Math.max(...t.map(q=>off(q,t[0],t[71])))<Math.max(.15*g,few))return{k:'line',p:[a,level(a,b,2)]}}
   const rms=f=>Math.sqrt(p.reduce((t,q)=>t+f(q)**2,0)/72),x0=Math.min(...X),x1=Math.max(...X),o=[];
   let back=0;for(let i=1;i<72;i++)back+=Math.max(0,(X[i-1]-X[i])*Math.sign(b[0]-a[0]));
   let t=p;for(let n=0;n<14;n++)t=t.map((q,i)=>i&&i<71?[(t[i-1][0]+2*q[0]+t[i+1][0])/4,(t[i-1][1]+2*q[1]+t[i+1][1])/4]:q);
