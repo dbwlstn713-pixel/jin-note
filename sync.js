@@ -78,7 +78,7 @@ async function pushNote(n,r,leave){
   if(n.lz){if(o.pm!==n.m){o.pm=n.m;await OD.keep()}return}
   if(o.pm!==n.m&&(leave||N?.id!=n.id)){
     const m=n.m;held();await loadFor(n);held();const Q=r.mode=='ink'&&n.pages.some(p=>n.cnt[p.id])?n.pages.filter(p=>n.cnt[p.id]):n.pages;
-    const b=await bgRun('pdf',{pages:Q},true);let x;try{x=await put1(b,{id:o.pdf,dir,name:nm})}catch(e){if(e.s!=404||!o.pdf)throw e;x=await put1(b,{dir,name:nm})}
+    const b=await bgRun('pdf',{pages:Q},true).catch(e=>{throw e.s?e:Error('PDF '+e.message)});let x;try{x=await put1(b,{id:o.pdf,dir,name:nm})}catch(e){if(e.s!=404||!o.pdf)throw e;x=await put1(b,{dir,name:nm})}
     const nu=o.pdf!=x.id;o.pdf=x.id;o.pm=m;o.name=nm;o.dir=dir;await OD.keep();if(nu&&o.m===n.m){delete o.m;await OD.keep();await pushNote(n,r)}   // 다른 기기도 같은 PDF에 저장하도록 번호를 알려 둔다
   }
 }
@@ -106,7 +106,7 @@ async function sync(o={}){
   if(!LINK||!OD.key()||o.own)return;if(N){if(OD.st!='login'&&!OD.busy)OD.set(OD.st=='ok'&&!OD.late?'ok':'todo');return}if(OD.busy){OD.again=o;return}OD.busy=true;OD.late=false;OD.set('up');
   try{const r=await OD.rec();await base(r);
     while(r.q.length){held();const q=r.q[0];if(q.ren)await G(item(q.ren),{method:'PATCH',...J({name:q.name,...('up'in q?{parentReference:{id:r.fold[q.up]||r.root}}:{})})}).catch(e=>{if(e.s!=404)throw e});else if(q.ink)await G(`${item(r.data)}:/p-${q.ink}:`,{method:'DELETE'}).catch(e=>{if(e.s!=404)throw e});else if(q.dead)await put1(new Blob(['1']),{dir:r.data,name:'d-'+q.dead,over:true});else await gone(q.id);r.q.shift();await OD.keep()}
-    const ch=o.pull?await pull(r):false;await foldUp(r);for(const n of(await DB.all('notes')).filter(n=>!n.gone).sort((a,b)=>b.m-a.m))try{held();await pushNote(n,r,o.leave)}catch(e){if(e.s!='file')throw e}
+    const ch=o.pull?await pull(r):false;let no=null;await foldUp(r);for(const n of(await DB.all('notes')).filter(n=>!n.gone).sort((a,b)=>b.m-a.m))try{held();await pushNote(n,r,o.leave)}catch(e){if(e.s=='file')continue;if(e.s||e instanceof TypeError)throw e;no=no||e}if(no)throw no;
     r.at=Date.now();await OD.keep();OD.set(OD.late?'todo':'ok');if(ch&&!N)list();   // 올리는 사이에 더 썼으면 아직 완료가 아니다
   }catch(e){
     if(e.s=='hold')OD.set('todo');else{

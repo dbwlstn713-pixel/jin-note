@@ -64,7 +64,8 @@ async function makePdf(pages,env,tick){
       }
       o.push(op(O.PopGraphicsState));
     }
-    o.push(op(O.PopGraphicsState));if(items.length||!p.pdf){if(p.pdf){g.node.normalize();const q=c=>out.context.register(out.context.contentStream([L.PDFOperator.of(c)]));g.node.wrapContentStreams(q(O.PushGraphicsState),q(O.PopGraphicsState))}g.pushOperators(...o)}
+    o.push(op(O.PopGraphicsState));if(items.length||!p.pdf){if(p.pdf){g.node.normalize();const q=c=>out.context.register(out.context.contentStream([L.PDFOperator.of(c)]));g.node.wrapContentStreams(q(O.PushGraphicsState),q(O.PopGraphicsState))}for(let i=0;i<o.length;i+=4000)g.pushOperators(...o.slice(i,i+4000))}   // 한꺼번에 넘기면 필기가 많은 페이지에서 한도를 넘어 멈춘다
+   
     if(k%10==0)await new Promise(r=>setTimeout(r));
   }
   return out.save({useObjectStreams:true});
