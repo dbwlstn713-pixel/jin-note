@@ -199,21 +199,21 @@ function lasso(){wipe(L);on(L,cur.i);$('live').style.opacity=1;L.strokeStyle='#d
 function catchSel(c,small){
   wipe(L);const all=items(c.i);if(small){const s=hitItem(c.i,c.at);return s?select(c.i,[s]):unsel()}
   let p=c.P;if(S.las.m=='box'){const a=p[0],b=p[p.length-1];p=[a,[b[0],a[1]],b,[a[0],b[1]]]}
-  const X1=p.map(q=>q[0]),Y1=p.map(q=>q[1]),pb=[Math.min(...X1),Math.min(...Y1),Math.max(...X1),Math.max(...Y1)];if(p.length>400)p=p.filter((_,i)=>i%Math.ceil(p.length/400)==0);const o=all.filter(s=>{if(s.lock||!meet(bbox(s),pb))return false;if(isObj(s)){const q=[...trace(s).slice(0,4),[s.cx,s.cy]];return q.filter(v=>inside(v,p)).length>2}const q=trace(s);return q.some(v=>inside(v,p))||q.some((v,i)=>i&&p.some((w,j)=>cross4(q[i-1],v,w,p[(j+1)%p.length])))});if(o.length)select(c.i,o);else unsel();
+  const X1=p.map(q=>q[0]),Y1=p.map(q=>q[1]),pb=[Math.min(...X1),Math.min(...Y1),Math.max(...X1),Math.max(...Y1)];if(p.length>400)p=p.filter((_,i)=>i%Math.ceil(p.length/400)==0);const o=all.filter(s=>{if(s.lock||!meet(bbox(s),pb))return false;if(isObj(s)){const q=[...trace(s).slice(0,4),[s.cx,s.cy]];return q.filter(v=>inside(v,p)).length>2}const q=trace(s);return q.some(v=>inside(v,p))||q.some((v,i)=>i&&p.some((w,j)=>cross4(q[i-1],v,w,p[(j+1)%p.length])))});if(o.length)select(c.i,o,false,p);else unsel();
 }
 const hitItem=(i,q,r=12)=>{const A=items(i);for(let n=A.length-1;n>=0;n--)if(over(A[n],q,r/V.s)&&!(A[n].t=='tape'))return A[n];return null};
-function select(i,L0,quiet){
+function select(i,L0,quiet,z){                // z: 그린 올가미. 있으면 고른 뒤에도 크기를 필기에 맞추지 않고 그대로 둔다
   const A=items(i),G=new Set(L0.map(s=>s.g).filter(Boolean)),set=new Set(L0);for(const s of A)if(s.g&&G.has(s.g))set.add(s);
   for(const s of[...set])if(s.t=='note'){const b=trace(s);for(const x of A)if(x!=s&&!set.has(x)&&A.indexOf(x)>A.indexOf(s)){const c=bbox(x);if(inside([(c[0]+c[2])/2,(c[1]+c[3])/2],b))set.add(x)}}   // 메모지 위의 글씨는 함께
-  sel={i,pid:P[i].id,set,auto:quiet};box();marks();$('menu').hidden=true;
+  sel={i,pid:P[i].id,set,auto:quiet};if(z&&!(set.size==1&&isObj(L0[0])))sel.z=z;box();marks();$('menu').hidden=true;
 }
-const one=()=>sel&&sel.set.size==1?[...sel.set][0]:null,box=()=>{const s=one();sel.r=s&&isObj(s)?s.r||0:0;if(s&&isObj(s))sel.b=[s.cx-s.w/2,s.cy-s.h/2,s.cx+s.w/2,s.cy+s.h/2];else sel.b=unite([...sel.set])};
+const one=()=>sel&&sel.set.size==1?[...sel.set][0]:null,box=()=>{const s=one();if(sel.z){const X=sel.z.map(q=>q[0]),Y1=sel.z.map(q=>q[1]);sel.r=0;sel.b=[Math.min(...X),Math.min(...Y1),Math.max(...X),Math.max(...Y1)];return}sel.r=s&&isObj(s)?s.r||0:0;if(s&&isObj(s))sel.b=[s.cx-s.w/2,s.cy-s.h/2,s.cx+s.w/2,s.cy+s.h/2];else sel.b=unite([...sel.set])};
 const unsel=()=>{if(sel){sel=null;hide=null;$('menu').hidden=true;wipe(K)}};
 const mid=b=>[(b[0]+b[2])/2,(b[1]+b[3])/2],turnAt=(q,c,r)=>{const C=Math.cos(r),Z=Math.sin(r),x=q[0]-c[0],y=q[1]-c[1];return[c[0]+x*C-y*Z,c[1]+x*Z+y*C]};
 const pads=()=>{const g=9/V.s,b=[sel.b[0]-g,sel.b[1]-g,sel.b[2]+g,sel.b[3]+g],c=mid(b),t=q=>turnAt(q,c,sel.r),o={tl:t([b[0],b[1]]),tr:t([b[2],b[1]]),br:t([b[2],b[3]]),bl:t([b[0],b[3]]),rot:t([c[0],b[1]-34/V.s])};if(one()?.t=='txt')o.side=t([b[2],c[1]]);return o};
-const knobby=()=>{const s=one();if(s)return s.k&&!s.lock?[s]:null;const A=[...sel.set],g=A[0]?.g;if(!g||A.some(x=>x.g!=g||x.lock))return null;const C=A.filter(x=>x.k?.k=='curve');return C.length&&C.length<5?C:null};
+const knobby=()=>{if(sel.z)return null;const s=one();if(s)return s.k&&!s.lock?[s]:null;const A=[...sel.set],g=A[0]?.g;if(!g||A.some(x=>x.g!=g||x.lock))return null;const C=A.filter(x=>x.k?.k=='curve');return C.length&&C.length<5?C:null};
 function marks(){
-  wipe(K);if(!sel||sel.M)return;on(K,sel.i);const z=1/V.s,h=pads(),s=knobby();K.lineWidth=1.6*z;K.strokeStyle='#d9261c';K.setLineDash([6*z,4*z]);K.beginPath();[h.tl,h.tr,h.br,h.bl].forEach((q,i)=>i?K.lineTo(...q):K.moveTo(...q));K.closePath();if(!(s&&sel.auto))K.stroke();K.setLineDash([]);
+  wipe(K);if(!sel||sel.M)return;on(K,sel.i);const z=1/V.s,h=pads(),s=knobby();K.lineWidth=1.6*z;K.strokeStyle='#d9261c';K.setLineDash([6*z,4*z]);K.beginPath();(sel.z||[h.tl,h.tr,h.br,h.bl]).forEach((q,i)=>i?K.lineTo(q[0],q[1]):K.moveTo(q[0],q[1]));K.closePath();if(!(s&&sel.auto))K.stroke();K.setLineDash([]);
   const dot=(q,r,f)=>{K.beginPath();K.arc(q[0],q[1],r*z,0,TAU);K.fillStyle=f;K.fill();K.stroke()};if([...sel.set].every(x=>x.lock))return;
   if(!(s&&sel.auto)){const m=turnAt([mid(sel.b)[0],sel.b[1]-9*z],mid(sel.b),sel.r);K.beginPath();K.moveTo(...m);K.lineTo(...h.rot);K.stroke();dot(h.rot,7,'#fff');for(const k of['tl','tr','br','bl'])dot(h[k],6,'#111');if(h.side)dot(h.side,6,'#fff')}
   if(s){K.lineWidth=2*z;for(const c of s)knobs(c.k).forEach(q=>dot(q,7,'#fff'))}
@@ -221,7 +221,7 @@ function marks(){
 function grabSel(e){                          // 고른 것을 잡았으면 true
   if(!sel)return false;rect();const q=loc(wpt(e),sel.i),r=(e.pointerType=='touch'?26:15)/V.s,h=pads(),s=knobby(),lock=[...sel.set].every(x=>x.lock);let m=null,n=-1,ks=null;
   if(!lock){if(s){let d=r;for(const c of s)knobs(c.k).forEach((a,i)=>{const t=dist(a,q);if(t<d){d=t;n=i;m='knob';ks=c}})}
-    if(!m&&!(s&&sel.auto)){if(dist(h.rot,q)<r)m='rot';else if(h.side&&dist(h.side,q)<r)m='side';else for(const k of['tl','tr','br','bl'])if(dist(h[k],q)<r)m='size'}}
+    if(!m&&!(s&&sel.auto)&&!(sel.z&&inside(q,sel.z))){if(dist(h.rot,q)<r)m='rot';else if(h.side&&dist(h.side,q)<r)m='side';else for(const k of['tl','tr','br','bl'])if(dist(h[k],q)<r)m='size'}}
   if(!m){if(s&&sel.auto)return false;if(inside(q,[h.tl,h.tr,h.br,h.bl]))m='move';else return false}
   $('menu').hidden=true;SN.take(sel.i,sel.set);sel.d={id:e.pointerId,ty:e.pointerType,m,n,q,c:mid(sel.b),s:ks,lock,e:[e.clientX,e.clientY],far:0};if(m=='knob'){const a=knobs(ks.k)[n];sel.d.o=[a[0]-q[0],a[1]-q[1]]}return true;
 }
@@ -229,19 +229,19 @@ function slideSel(e){
   const d=sel.d,q=loc(wpt(e),sel.i),c=d.c;d.far=Math.max(d.far,Math.hypot(e.clientX-d.e[0],e.clientY-d.e[1]));if(d.lock||d.far<5&&!sel.M)return;
   if(d.m=='knob'){let t=[q[0]+d.o[0],q[1]+d.o[1]];d.g=null;const sn=SN.knob(d.s.k,d.n,t);if(sn){d.t=sn.t;sel.N=new Map([[d.s,{...d.s,k:sn.k}]]);return paintSel()}
     if(d.s.k.k=='curve'){const a=knobs(d.s.k)[d.n],x=(t[0]-a[0])*V.s,y=(t[1]-a[1])*V.s;if(Math.abs(y)>=Math.abs(x)&&Math.abs(x)<Math.max(10,Math.abs(y)*.21)){t=[a[0],t[1]];d.g=[a,0]}else if(Math.abs(x)>Math.abs(y)&&Math.abs(y)<Math.max(10,Math.abs(x)*.21)){t=[t[0],a[1]];d.g=[a,1]}}   // 거의 위아래·양옆이면 똑바로
-    d.t=t;sel.N=new Map([[d.s,{...d.s,k:turnKnob(d.s.k,d.n,t)}]])}
+    const k=turnKnob(d.s.k,d.n,t);d.t=k.k=='poly'?k.p[d.n]:t;sel.N=new Map([[d.s,{...d.s,k}]])}
   else if(d.m=='side'){const t=one(),C=Math.cos(t.r||0),Z=Math.sin(t.r||0),dx=(q[0]-d.q[0])*C+(q[1]-d.q[1])*Z,w=Math.max(60,t.w+dx),n={...t,w};n.h=textH(n);const a=(w-t.w)/2,b=(n.h-t.h)/2;n.cx+=a*C-b*Z;n.cy+=a*Z+b*C;sel.N=new Map([[t,n]])}
   else{let M;if(d.m=='move')M=slip([1,0,0,1,q[0]-d.q[0],q[1]-d.q[1]]);else if(d.m=='size'){let z=Math.max(.05,dist(q,c)/dist(d.q,c));const s=one();if(s?.k?.k=='ell'&&s.t=='pen'){const k=xf(s,around(c,z,0)).k;z*=SN.grow(k).rx/k.rx}M=around(c,z,0)}else{let r=Math.atan2(q[1]-c[1],q[0]-c[0])-Math.atan2(d.q[1]-c[1],d.q[0]-c[0]);const k=Math.PI/12,t=r+sel.r,n=Math.round(t/k)*k;if(Math.abs(t-n)<.03)r=n-sel.r;M=around(c,1,r)}warp(M);return}
   paintSel();
 }
 /* 옮기는 도형의 중요한 점이 다른 도형의 중요한 점·선에 가까우면 그만큼 더 옮겨 딱 맞춘다 */
 const slip=M=>{const L0=[...sel.set].filter(s=>s.k&&s.t=='pen');if(!L0.length||L0.length>24)return M;const d=SN.drag(L0.map(s=>xf(s,M)));return d?mul([1,0,0,1,d[0],d[1]],M):M};
-function warp(M){sel.N=new Map([...sel.set].map(s=>[s,s.lock?s:xf(s,M)]));paintSel()}
+function warp(M){sel.W=M;sel.N=new Map([...sel.set].map(s=>[s,s.lock?s:xf(s,M)]));paintSel()}
 function paintSel(){if(!sel.M){sel.M=true;hide=sel.set;render();wipe(K)}wipe(L);$('live').style.opacity=1;on(L,sel.i);for(const s of items(sel.i))if(sel.set.has(s))draw(L,sel.N.get(s)||s,env);SN.mark(L);const d=sel.d;if(d?.m=='knob'){const z=1/V.s;L.save();L.setLineDash([5*z,5*z]);L.lineWidth=1.4*z;L.strokeStyle='#d9261c';if(d.g){const[a,h]=d.g;L.beginPath();h?(L.moveTo(0,a[1]),L.lineTo(PW,a[1])):(L.moveTo(a[0],0),L.lineTo(a[0],P[sel.i].h));L.stroke()}L.restore();const k=sel.N.get(d.s).k;if(d.t&&k.k!='line'){L.beginPath();L.arc(d.t[0],d.t[1],8*z,0,TAU);L.fillStyle='#fff';L.fill();L.lineWidth=2*z;L.strokeStyle='#d9261c';L.stroke()}if(d.s.k.k=='line'&&d.n!=1)tag(L,k,knobs(k)[d.n])}}
 function dropSel(ok){
-  const d=sel.d;sel.d=null;if(!sel.M){if(ok&&d&&d.far<6){if(d.m!='knob')menu();else if(sel.auto&&d.ty!='touch')unsel()}return}hide=null;sel.M=false;wipe(L);const N2=sel.N;sel.N=null;if(!ok){marks();return render()}
-  const i=sel.i,A=items(i).map(s=>N2.get(s)||s),moved=[...sel.set].map(s=>N2.get(s)||s),c=mid(unite(moved)),j=pageAt(c[1]+Y[i]);sel.auto=false;
-  if(j!=i&&ready(j)){const D=[1,0,0,1,0,Y[i]-Y[j]],m=moved.map(s=>xf(s,D)),k=new Set(moved);change([[P[i].id,A.filter(s=>!k.has(s))],[P[j].id,[...items(j),...m]]]);select(j,m)}
+  const d=sel.d;sel.d=null;if(!sel.M){if(ok&&d&&d.far<6){if(d.m!='knob')menu();else if(sel.auto&&d.ty!='touch')unsel()}return}hide=null;sel.M=false;wipe(L);const N2=sel.N,W2=sel.W;sel.N=sel.W=null;if(!ok){marks();return render()}
+  const i=sel.i,A=items(i).map(s=>N2.get(s)||s),moved=[...sel.set].map(s=>N2.get(s)||s),c=mid(unite(moved)),j=pageAt(c[1]+Y[i]);sel.auto=false;if(sel.z&&W2)sel.z=sel.z.map(q=>at(W2,q));
+  if(j!=i&&ready(j)){const D=[1,0,0,1,0,Y[i]-Y[j]],m=moved.map(s=>xf(s,D)),k=new Set(moved);change([[P[i].id,A.filter(s=>!k.has(s))],[P[j].id,[...items(j),...m]]]);select(j,m,false,sel.z&&sel.z.map(q=>at(D,q)))}
   else{change([[sel.pid,A]]);sel.set=new Set(moved);if(d&&d.m=='knob'&&sel.set.size==1&&!sel.full)sel.auto=true;box()}render();
 }
 /* 올가미 메뉴: 노타빌리티 도움말의 항목과 차례 */
@@ -263,10 +263,10 @@ const ORDER={up(A,S0){for(let i=A.length-2;i>=0;i--)if(S0.has(A[i])&&!S0.has(A[i
 $('menu').addEventListener('click',async e=>{
   const k=e.target.dataset.m;if(!k)return;if(k=='more')return menu(true);$('menu').hidden=true;
   if(k=='paste')return paste(press.i,press.q);if(k=='text')return textAt(press.i,press.q);if(k=='all'){const A=items(press.i).filter(s=>!s.lock);if(A.length){pick('las');select(press.i,A)}return}
-  const A=items(sel.i).filter(s=>sel.set.has(s)),c=mid(sel.b);
+  const A=items(sel.i).filter(s=>sel.set.has(s)),c=mid(sel.z?unite(A):sel.b);
   if(k=='copy'||k=='cut'){clip=A;DB.put('kv','clip',A).catch(()=>{});say(k=='cut'?'오려두었습니다. 빈 곳을 길게 누르면 붙여넣습니다.':'복사했습니다. 빈 곳을 길게 누르면 붙여넣습니다.')}
   if(k=='cut'||k=='del'){change([[sel.pid,items(sel.i).filter(s=>!sel.set.has(s))]]);unsel();return render()}
-  if(k=='dup'){const n=fresh(A,[1,0,0,1,24,24]);change([[sel.pid,[...items(sel.i),...n]]]);select(sel.i,n);return render()}
+  if(k=='dup'){const n=fresh(A,[1,0,0,1,24,24]);change([[sel.pid,[...items(sel.i),...n]]]);select(sel.i,n,false,sel.z&&sel.z.map(q=>[q[0]+24,q[1]+24]));return render()}
   if(k=='group'){const g=uid();return swap(s=>({...s,g}))}if(k=='ungroup')return swap(({g,...s})=>s);
   if(k=='lock')return swap(s=>({...s,lock:1})),say('잠갔습니다. 손가락으로 누르면 잠금을 풀 수 있습니다.');if(k=='unlock')return swap(({lock,...s})=>s);
   if(k=='fx')return swap(s=>xf(s,around(c,1,0,-1,1)));if(k=='fy')return swap(s=>xf(s,around(c,1,0,1,-1)));if(k=='round')return swap(s=>({...s,rd:1}));if(k=='sharp')return swap(({rd,...s})=>s);

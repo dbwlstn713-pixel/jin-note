@@ -56,7 +56,16 @@ function refit(p,c){                       // 변마다 가까운 점들로 직�
   return c.map((q,i)=>{const[A,u]=Ls[(i+n-1)%n],[Z,v]=Ls[i],d=u[0]*v[1]-u[1]*v[0];if(Math.abs(d)<.15*Math.hypot(...u)*Math.hypot(...v))return q;const t=((Z[0]-A[0])*v[1]-(Z[1]-A[1])*v[0])/d,o=[A[0]+u[0]*t,A[1]+u[1]*t];return dist(o,q)<.3*Math.max(dist(c[0],c[2]),dist(c[1],c[n-1]))?o:q});
 }
 const flat=c=>{const l=c.map((q,i)=>dist(q,c[(i+1)%4])),t=l.reduce((a,b)=>a+b);return l.some(v=>v<.09*t)||c.some((q,i)=>{const u=c[(i+3)%4],v=c[(i+1)%4];return((u[0]-q[0])*(v[0]-q[0])+(u[1]-q[1])*(v[1]-q[1]))/dist(u,q)/dist(v,q)<-.87})};   // 거의 펴진 모서리가 있으면 사각형이 아니다
-function tidy(p,c){                        // 직사각형·정사각형으로 다듬기, 밑변 수평
+function skew(c){                            // 마주 보는 변이 거의 나란하면 평행사변형, 네 변까지 비슷하면 마름모로 반듯하게
+  const E=c.map((q,i)=>[c[(i+1)%4][0]-q[0],c[(i+1)%4][1]-q[1]]),gap=i=>{const a=E[i],b=E[i+2];return Math.abs(Math.atan2(a[0]*b[1]-a[1]*b[0],-a[0]*b[0]-a[1]*b[1]))*57.2958};
+  if(gap(0)>12||gap(1)>12)return null;
+  const m=[0,1].map(j=>(c[0][j]+c[1][j]+c[2][j]+c[3][j])/4),flatten=v=>{const l=Math.hypot(...v);return Math.abs(v[1])<Math.abs(v[0])*.09?[Math.sign(v[0])*l,0]:Math.abs(v[0])<Math.abs(v[1])*.09?[0,Math.sign(v[1])*l]:v};
+  const a0=[0,1].map(j=>(E[0][j]-E[2][j])/2),b0=[0,1].map(j=>(E[1][j]-E[3][j])/2);let a=flatten(a0),b=flatten(b0);const lev=a!=a0||b!=b0,l=Math.hypot(...a),n=Math.hypot(...b),w=(l+n)/2;
+  const a1=a.map(v=>v*w/l),b1=b.map(v=>v*w/n),d=Math.atan2(a1[1]+b1[1],a1[0]+b1[0]),t=Math.round(d/Math.PI*2)*Math.PI/2-d,up=!lev&&Math.abs(t)<.14;   // 대각선이 거의 가로·세로면 세워 그린 마름모
+  if(Math.abs(l-n)<(up?.14:.035)*w){const C=up?Math.cos(t):1,Z=up?Math.sin(t):0,f=v=>[v[0]*C-v[1]*Z,v[0]*Z+v[1]*C];a=f(a1);b=f(b1)}
+  return[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>[m[0]+(a[0]*x+b[0]*y)/2,m[1]+(a[1]*x+b[1]*y)/2]);
+}
+function tidy(p,c){                        // 직사각형·정사각형·평행사변형·마름모로 다듬기, 밑변 수평
   if(c.length==4){
     const E=c.map((q,i)=>Math.atan2(c[(i+1)%4][1]-q[1],c[(i+1)%4][0]-q[0])*57.2958),turn=E.map((e,i)=>{let d=Math.abs(E[(i+1)%4]-e)%360;return d>180?360-d:d});
     if(turn.every(t=>Math.abs(t-90)<17)){
@@ -65,6 +74,7 @@ function tidy(p,c){                        // 직사각형·정사각형으로 �
       let x0=(X[0]+X[1])/2,x1=(X[2]+X[3])/2,y0=(Y[0]+Y[1])/2,y1=(Y[2]+Y[3])/2;const u=x1-x0,v=y1-y0,m=(u+v)/2;if(Math.abs(u-v)<.09*m){const a=(x0+x1)/2,b=(y0+y1)/2;x0=a-m/2;x1=a+m/2;y0=b-m/2;y1=b+m/2}
       return[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(a=>[a[0]*C-a[1]*Z,a[0]*Z+a[1]*C]);
     }
+    const s=skew(c);if(s)return s;
   }
   const o=c.map(q=>[...q]);o.forEach((q,i)=>{const z=o[(i+1)%o.length],dx=Math.abs(z[0]-q[0]),dy=Math.abs(z[1]-q[1]);if(dy<dx*.09)q[1]=z[1]=(q[1]+z[1])/2;else if(dx<dy*.09)q[0]=z[0]=(q[0]+z[0])/2});return o;
 }
@@ -156,14 +166,45 @@ function knobs(k){
   if(k.k=='line')return[k.p[0],mixp(k.p[0],k.p[1],.5),k.p[1]];
   if(k.k=='curve')return stops(k.p).i.map(i=>k.p[i]);return k.p;
 }
+/* 규격 도형: 원·정사각형·직사각형·마름모·평행사변형·사다리꼴·직각삼각형. 조절점을 끌어도 갈래는 그대로이고 크기와 가로세로 비율만 바뀐다.
+   규격이 아닌 도형은 끈 점 하나만 움직인다. 한 번 끌면 갈래를 k.f에 적어 둔다(1은 규격 아님) → 끌다가 우연히 정사각형이 되어도 직사각형은 직사각형이다 */
+function stdForm(k){
+  if(k.f)return typeof k.f=='string'&&k.f!='ell'?k.f:null;if(k.k=='ell')return Math.abs(k.rx-k.ry)<1e-6?'circle':null;
+  const p=k.p,n=p.length;if(k.k!='poly'||!k.z||n<3||n>4)return null;
+  const l=p.map((q,i)=>dist(q,p[(i+1)%n]));if(l.some(v=>!(v>1e-6)))return null;
+  const E=p.map((q,i)=>[(p[(i+1)%n][0]-q[0])/l[i],(p[(i+1)%n][1]-q[1])/l[i]]),dot=(i,j)=>E[i][0]*E[j][0]+E[i][1]*E[j][1],par=(i,j)=>dot(i,j)<0&&Math.abs(E[i][0]*E[j][1]-E[i][1]*E[j][0])<.003;
+  if(n==3)return[0,1,2].some(i=>Math.abs(dot(i,(i+2)%3))<.003)?'right':null;
+  const a=par(0,2),b=par(1,3),same=Math.abs(l[0]-l[1])<1e-5*(l[0]+l[1]);
+  return a&&b?Math.abs(dot(0,1))<.009?same?'square':'rect':same?'rhom':'para':a||b?'trap':null;
+}
+function reform(k,n,q,F){                    // 규격 도형의 n번째 조절점을 q로: 맞은편은 제자리
+  const LO=4,least=(v,d)=>{const m=Math.min(LO,Math.abs(d));return Math.abs(v)<m?(v||d)<0?-m:m:v};   // 납작하게 사라지지 않게
+  if(F=='circle'){const r=Math.max(LO,dist(q,[k.x,k.y]));return{...k,rx:r,ry:r}}
+  const p=k.p,N=p.length,dir=(a,b)=>{const l=dist(a,b);return[(b[0]-a[0])/l,(b[1]-a[1])/l]};
+  if(F=='square'||F=='rhom'){                // 대각선 방향으로만 움직인다
+    const o=p[(n+2)%4],u=dir(o,p[n]),L=dist(o,p[n]),s=least((q[0]-o[0])*u[0]+(q[1]-o[1])*u[1],L);
+    const lying=p.some((a,i)=>{const d=incl(a,p[(i+1)%4]);return d===0||d===90});
+    if(F=='square'||lying)return{...k,p:p.map(v=>[o[0]+(v[0]-o[0])*s/L,o[1]+(v[1]-o[1])*s/L])};
+    const c=mixp(o,p[n],.5),d=[o[0]+u[0]*s/2-c[0],o[1]+u[1]*s/2-c[1]];   // 세워진 마름모: 끈 대각선만 길어지고 다른 대각선은 그대로
+    return{...k,p:p.map((v,i)=>i==n?[o[0]+u[0]*s,o[1]+u[1]*s]:i==(n+2)%4?v:[v[0]+d[0],v[1]+d[1]])};
+  }
+  let u,v;                                   // 재는 두 방향: 변의 방향이 바뀌지 않게
+  if(F=='right'){const i=[0,1,2].find(i=>{const a=dir(p[i],p[(i+1)%3]),b=dir(p[i],p[(i+2)%3]);return Math.abs(a[0]*b[0]+a[1]*b[1])<.003});u=dir(p[i],p[(i+1)%3]);v=dir(p[i],p[(i+2)%3])}
+  else if(F=='trap'){const x=(a,b)=>Math.abs(a[0]*b[1]-a[1]*b[0]),a=dir(p[0],p[1]),b=dir(p[1],p[2]);u=x(a,dir(p[3],p[2]))<x(b,dir(p[0],p[3]))?a:b;v=[-u[1],u[0]]}   // 더 나란한 쪽이 밑변
+  else{u=dir(p[0],p[1]);v=dir(p[1],p[2])}
+  const z=u[0]*v[1]-u[1]*v[0],to=a=>{const x=a[0]-p[0][0],y=a[1]-p[0][1];return[(x*v[1]-y*v[0])/z,(u[0]*y-u[1]*x)/z]},A=p.map(to),Q=to(q);
+  const f=[0,1].map(j=>{const X=A.map(a=>a[j]),lo=Math.min(...X),hi=Math.max(...X),x=A[n][j],c=hi-x>x-lo?hi:lo;return[c,least(Q[j]-c,x-c)/(x-c)]});   // 먼 쪽 가장자리는 제자리
+  return{...k,p:A.map(a=>{const[x,y]=a.map((t,j)=>f[j][0]+(t-f[j][0])*f[j][1]);return[p[0][0]+u[0]*x+v[0]*y,p[0][1]+u[1]*x+v[1]*y]})};
+}
 function turnKnob(k,n,q){                   // n번째 조절점을 q로
+  const F=stdForm(k);if(F)return{...reform(k,n,q,F),f:F};
   if(k.k=='ell'){const x=(q[0]-k.x)*Math.cos(k.r)+(q[1]-k.y)*Math.sin(k.r),y=-(q[0]-k.x)*Math.sin(k.r)+(q[1]-k.y)*Math.cos(k.r);return n%2?{...k,ry:Math.max(3,Math.abs(y))}:{...k,rx:Math.max(3,Math.abs(x))}}
   if(k.k=='line'){
     if(n!=1)return{...k,p:n?[k.p[0],level(k.p[0],q)]:[level(k.p[1],q),k.p[1]]};
     const[a,b]=k.p;if(off(q,a,b)<9/V.s)return k;const m=mixp(a,b,.5),d=[(q[0]-m[0])*2,(q[1]-m[1])*2],c=[m[0]+d[0],m[1]+d[1]];   // 가운데를 끌면 포물선처럼 휜다
     return{k:'curve',p:Array.from({length:81},(_,i)=>{const t=i/80;return mixp(mixp(a,c,t),mixp(c,b,t),t)})};
   }
-  if(k.k!='curve')return{...k,p:k.p.map((v,i)=>i==n?q:v)};
+  if(k.k!='curve')return{...k,f:1,p:k.p.map((v,i)=>i==n?q:v)};
   const{i:I,e}=stops(k.p),O=I.map(i=>k.p[i]);if(I.length==3&&n==1&&off(q,O[0],O[2])<9/V.s)return{k:'line',p:[O[0],O[2]]};   // 직선에 가까워지면 탁 멈춘다
   const Q=O.map((v,i)=>i==n?q:v);
   if(e){                                     // 봉우리와 골 사이는 모양 그대로 늘이고 줄인다 → 곡선이 뭉개지지 않는다

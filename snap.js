@@ -116,15 +116,23 @@ function make(k){                            // 막 알아본 도형을 맞춘�
   }
   const s=shift(keys(k).filter(v=>v[2]),[],[],z),H=s?[...s.h]:[];if(s)k=moved(k,s.d);
   if(k.k=='curve'){for(const n of[0,knobs(k).length-1]){const q=knobs(k)[n],h=spot(q,{pt:1,z:z*.7});if(h&&dist(h.p,q)>1e-6){k=turnKnob(k,n,h.p);H.push(h.p)}}return[k,H]}
-  if(!(k.z&&boxed(k.p))){const p=k.p.map(q=>[q[0],q[1]]);p.forEach((q,i)=>{const h=spot(q,{z:z*.8});if(h&&dist(h.p,q)>1e-6&&!p.some((v,j)=>j!=i&&dist(v,h.p)<6*u())){p[i]=h.p;H.push(h.p)}});k={...k,p}}
+  if(!(k.z&&boxed(k.p))){const F=stdForm(k),G=[],p=k.p.map(q=>[q[0],q[1]]);p.forEach((q,i)=>{const h=spot(q,{z:z*.8});if(h&&dist(h.p,q)>1e-6&&!p.some((v,j)=>j!=i&&dist(v,h.p)<6*u())){p[i]=h.p;G.push(h.p)}});
+    if(!((F=='para'||F=='rhom')&&G.length<3&&stdForm({...k,p})!=F)){k={...k,p};H.push(...G)}}   // 평행사변형·마름모는 점 한두 개에 붙이느라 모양을 깨지 않는다
   return[k,H];
 }
 function knob(k,n,t){                        // n번째 조절점을 t로 끌 때 → {k, t, hit}
   if(k.k=='line'&&n!=1){const f=k.p[n?0:1],h=tail(f,t);return{k:{...k,p:n?[f,h.p]:[h.p,f]},t:h.p,hit:h.d<9||h.rim}}
+  const F=stdForm(k);
+  if(F=='circle'){const c=[k.x,k.y],z=turnKnob(k,n,t),r=radius(z),l=dist(t,c);return r&&l?{k:{...z,rx:r.r,ry:r.r},t:mixp(c,t,r.r/l),hit:1,at:r.p}:null}
+  if(F){
+    const c=k.p.length==4?k.p[(n+2)%4]:null,go=p=>{const r=turnKnob(k,n,p);return dist(r.p[n],p)<.01?{k:r,t:p,hit:1}:null};
+    if(F!='square'&&F!='rhom'){const h=spot(t,{no:c});return h?go(h.p):null}
+    const q=turnKnob(k,n,t).p[n],h=spot(q,{pt:1,no:c}),e=h&&off(h.p,c,q)<.005?h:along(c,q);return e?go(e.p):null   // 대각선 위에서만 붙는다
+  }
   if(k.k=='ell'){
     const ax=knobs(k)[n],c=[k.x,k.y],l=dist(ax,c)||1,v=[(ax[0]-c[0])/l,(ax[1]-c[1])/l],s=(t[0]-c[0])*v[0]+(t[1]-c[1])*v[1],q=[c[0]+v[0]*s,c[1]+v[1]*s],h=spot(q,{pt:1,no:c});
     if(h&&Math.abs((h.p[0]-c[0])*v[1]-(h.p[1]-c[1])*v[0])<1)return{k:turnKnob(k,n,h.p),t:h.p,hit:1};const e=along(c,q);if(e)return{k:turnKnob(k,n,e.p),t:e.p,hit:1};
-    const o=n%2?k.rx:k.ry;if(Math.abs(Math.abs(s)-o)*V.s<7){const p=[c[0]+v[0]*o,c[1]+v[1]*o];return{k:{...k,rx:o,ry:o},t:p}}   // 거의 원이면 원으로
+    const o=n%2?k.rx:k.ry;if(Math.abs(Math.abs(s)-o)*V.s<7){const p=[c[0]+v[0]*o,c[1]+v[1]*o];return{k:{...k,rx:o,ry:o,f:'ell'},t:p}}   // 거의 원이면 원으로(타원에서 온 것은 다시 타원이 될 수 있다)
     return null}
   if(k.k=='line')return null;
   const no=k.k=='poly'?k.p[(n+1)%k.p.length]:null,h=spot(t,{no});return h?{k:turnKnob(k,n,h.p),t:h.p,hit:1}:null;
@@ -148,7 +156,7 @@ return{ok,reach:(k,q)=>{try{const r=reach(k,q);return ok(r)?r:k}catch(e){return 
   make:k=>safe1(()=>{const[r,h]=make(k);hits=h;return good(r,k)},k),
   end:(a,q,b)=>safe1(()=>{const h=tail(a,q);if(h.d<9||h.rim)hits=[h.p];return fin(h.p[0])&&fin(h.p[1])?h.p:b},b),
   grow:k=>safe1(()=>{if(!isRound(k))return k;const r=radius(k);if(!r)return k;hits=[r.p];return good({...k,rx:r.r,ry:r.r},k)},k),
-  knob:(k,n,t)=>safe1(()=>{const r=knob(k,n,t);if(!r||!ok(r.k))return null;if(r.hit)hits=[r.t];return r},null),
+  knob:(k,n,t)=>safe1(()=>{const r=knob(k,n,t);if(!r||!ok(r.k))return null;if(r.hit)hits=[r.at||r.t];return r},null),
   /* 고른 것들을 옮길 때: 옮긴 뒤의 도형들 → 더 옮길 거리 */
   drag:L=>safe1(()=>{const K1=L.filter(s=>s.k&&s.t=='pen'&&ok(s.k));if(!K1.length||K1.length>24)return null;const M=K1.flatMap(s=>keys(s.k)),O=K1.filter(s=>isRound(s.k)).map(s=>[s.k.x,s.k.y,s.k.rx]),G=K1.filter(s=>s.k.k=='line').flatMap(s=>segsOf(s.k));
     const E=K1.filter(s=>s.k.k=='line');for(let i=0;i<E.length;i++)for(let j=i+1;j<E.length;j++)for(const p of segX(...E[i].k.p,...E[j].k.p))M.push([p[0],p[1],1]);   // 함께 옮기는 두 축의 교점(원점)
