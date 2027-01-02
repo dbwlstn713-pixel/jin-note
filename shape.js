@@ -124,7 +124,7 @@ function poly(p,F,m,g){                     // 최소제곱: y = 상수 + Σ k�
   const k=A.map((r,i)=>r[n+1]/r[i]);return x=>{const u=(x-m)/g;return F.reduce((t,f,i)=>t+k[i+1]*f(u),k[0])};
 }
 function centre(k){if(k.k=='ell')return[k.x,k.y];const X=k.p.map(q=>q[0]),Y=k.p.map(q=>q[1]);return[(Math.min(...X)+Math.max(...X))/2,(Math.min(...Y)+Math.max(...Y))/2]}
-function pull(k,from,to){                  // 멈춘 뒤 끌기
+function stretch(k,from,to){                  // 멈춘 뒤 끌기
   if(k.k=='line')return{...k,p:[k.p[0],level(k.p[0],to)]};
   const c=centre(k),u=[from[0]-c[0],from[1]-c[1]],v=[to[0]-c[0],to[1]-c[1]],z=Math.hypot(...v)/(Math.hypot(...u)||1);
   let r=Math.atan2(v[1],v[0])-Math.atan2(u[1],u[0]);r=Math.atan2(Math.sin(r),Math.cos(r));if(Math.abs(r)<.1||k.k=='curve'||k.k=='ell'&&k.rx==k.ry)r=0;

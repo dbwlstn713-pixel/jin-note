@@ -4,7 +4,7 @@ const IC={back:'M15 5l-7 7 7 7',undo:'M9 7L4 12l5 5M4 12h10a5 5 0 010 10h-2',red
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const MM=1000/210,mm=w=>Math.round(w/MM*10)/10,SIZES=[.2,.3,.4,.5,.6,.7,.8,1,1.2,1.5,2,3],HW=[2,3,4,5,6,8,10,12],EW=[.1,1,2,3,4,5,6,8,10,12,15,20,30],COL=['#16151c','#55525f','#8b8895','#c4c1cf','#ffffff','#7a4a2b','#1261d6','#0c3f8f','#dc3128','#f0685c','#f28c28','#ffc400','#fff06a','#2f9e44','#8fd16a','#00a7a0','#4cc3f0','#9cc8ff','#6a4fc4','#a45cbb','#d98fe0','#e0457b','#ffa9c0','#5b3a1e','#665c9b','#3e5233','#97c45b','#2c2a52','#aacadf','#b52830','#f4d9ac','#003b36'];
 /* 설정 */
-const S={tool:'pen',last:'pen',pen:{y:'ball',c:'#16151c',w:.6*MM,pr:true},hi:{y:'round',c:'#ffc400',w:5*MM},era:{m:'part',w:5,hi:false,back:false},las:{m:'free'},fax:false,fas:false,laser:{m:'trail'},txt:{f:'gothic',s:22,c:'#16151c'},smooth:2,v5:1,shape:true,hold:1000,v6:1,finger:false,press:true,dark:false,favbar:true,v:2,pi:0,
+const S={tool:'pen',last:'pen',pen:{y:'ball',c:'#16151c',w:.6*MM,pr:true},hi:{y:'round',c:'#ffc400',w:5*MM},era:{m:'part',w:5,hi:false,back:false},las:{m:'free'},fax:false,fas:false,laser:{m:'trail'},txt:{f:'gothic',s:22,c:'#16151c'},smooth:2,v5:1,shape:true,snap:true,hold:500,v6:1,v7:1,finger:false,press:true,dark:false,favbar:true,v:2,pi:0,
   pre:[['볼펜','pen','ball','#16151c',.6],['직선','pen','line','#16151c',.6],['파랑 볼펜','pen','ball','#1261d6',.6],['빨강 볼펜','pen','ball','#dc3128',.6],['만년필','pen','foun','#16151c',.8],['붓펜','pen','brush','#16151c',1.5],['연필','pen','penc','#55525f',.7],['사인펜','pen','gel','#16151c',1],['캘리','pen','cali','#0c3f8f',2],['점선','pen','dot','#16151c',.7],['마커','pen','mark','#f28c28',3],['형광펜','hi','round','#ffc400',5]].map(([n,t,y,c,w])=>({n,t,o:{y,c,w:w*MM,...(t=='pen'?{pr:true}:{})}})),cols:[]};
 let sT;const keepSet=()=>{clearTimeout(sT);sT=setTimeout(()=>DB.put('kv','set',S).catch(()=>{}),300)};
 /* 캔버스 */
@@ -112,7 +112,7 @@ function begin(e){
   else if(t=='las'){cur.P=[q];wipe(L)}
   else if(t=='tape'){cur.s={t:'tape',p:[q,q],w:o.w,c:o.c,pt:o.pt}}
   else if(t=='txt'||t=='hand')cur.P=[q];
-  else{const r=ruled(q,i);cur.ru=r;if(r)q.splice(0,2,...r(q));
+  else{const r=ruled(q,i);cur.ru=r;if(r)q.splice(0,2,...r(q));if(t=='pen'&&!r){SN.take(i);if(o.y=='line'){const z=SN.start(q);if(z)cur.at=z}}else SN.none();cur.a0=q;
     cur.s={t:t=='hi'?'hi':'pen',y:o.y,c:o.c,w:o.w,p:[[...q,t=='hi'?o.w:wid(o,p)]]};cur.A=[cur.s.p[0].slice()];cur.D=[0];cur.n=0;cur.H=(SM[S.smooth]??0)/V.s;$('live').style.opacity=$('tail').style.opacity=alphaOf(cur.s);wipe(L);wipe(T);pre();tip();if(S.shape&&o.y!='line')cur.h=setInterval(still,40)}
   return true;
 }
@@ -121,20 +121,20 @@ function tip(f){const s=cur.s;wipe(T);on(T,cur.i);if(plain(s)){T.lineWidth=s.w;T
 function still(){                            // 잠깐 멈추면 도형으로
   if(!cur||cur.k||!cur.s)return;const n=performance.now(),t=cur.t;while(t.length>1&&t[1][2]<n-S.hold)t.shift();if(n-cur.t0<S.hold+60)return;
   const z=t[t.length-1];if(!t.every(q=>Math.hypot(q[0]-z[0],q[1]-z[1])<6)){cur.no=false;return}if(cur.no)return;const k=guess(cur.s.p);if(!k){cur.no=true;if(cur.far>40)say('도형으로 알아보지 못해 글씨로 두었습니다');return}
-  cur.k0=cur.k=k;cur.hold=z;show();
+  const r=cur.ru?k:SN.reach(k,loc(wpt({clientX:z[0],clientY:z[1]}),cur.i));cur.k0=cur.k=SN.make(r);cur.hold=z;show();
 }
 function tag(c,k,q){                         // 딱 멈춘 각도를 펜 옆에 보여 준다
   if(k.k!='line')return;const d=incl(k.p[0],k.p[1]);if(d==null)return;const z=1/V.s,t=d+'°';q=q||k.p[1];c.save();c.setLineDash([]);c.globalAlpha=1;c.font=`700 ${15*z}px sans-serif`;const w=c.measureText(t).width+14*z,x=q[0]+18*z,y=q[1]-38*z;c.fillStyle='#111';c.fillRect(x,y,w,25*z);c.fillStyle='#fff';c.fillText(t,x+7*z,y+18*z);c.restore();
 }
-const show=()=>{wipe(L);wipe(T);on(L,cur.i);const{p,...s}=cur.s;$('live').style.opacity=1;draw(L,{...s,k:cur.k});tag(L,cur.k)};
+const show=()=>{wipe(L);wipe(T);on(L,cur.i);const{p,...s}=cur.s;$('live').style.opacity=1;draw(L,{...s,k:cur.k});SN.mark(L);tag(L,cur.k)};
 function move(e){
-  let E=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!E.length)E=[e];const q=loc(wpt(e),cur.i),t=cur.tool;cur.far=Math.max(cur.far,Math.hypot(e.clientX-cur.t[0][0],e.clientY-cur.t[0][1]),dist(q,cur.at)*V.s);
+  let E=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!E.length)E=[e];const q=loc(wpt(e),cur.i),t=cur.tool;cur.far=Math.max(cur.far,Math.hypot(e.clientX-cur.t[0][0],e.clientY-cur.t[0][1]),dist(q,cur.a0||cur.at)*V.s);
   if(t=='era'){cur.e=q;if(!cur.raf)cur.raf=requestAnimationFrame(()=>{if(cur?.raf){cur.raf=0;rub(cur.last,cur.e);cur.last=cur.e}});return}
   if(t=='las'){for(const v of E)cur.P.push(loc(wpt(v),cur.i));cur.last=q;return lasso()}
   if(t=='tape'){cur.s={...cur.s,p:[cur.at,level(cur.at,q)]};wipe(L);on(L,cur.i);draw(L,cur.s);return}
   if(!cur.s)return;
-  if(cur.k){if(!cur.go&&Math.hypot(e.clientX-cur.hold[0],e.clientY-cur.hold[1])<14)return;if(!cur.go){cur.go=true;cur.from=q}cur.k=pull(cur.k0,cur.from,q);return show()}
-  if(cur.s.y=='line'){let r=cur.ru?cur.ru(q):q;cur.s.p=[cur.at.slice(0,2).concat(cur.s.w),[...level(cur.at,r),cur.s.w]];wipe(L);wipe(T);on(L,cur.i);draw(L,{...cur.s,y:'ball',p:undefined,k:{k:'line',p:cur.s.p.map(a=>a.slice(0,2))}});tag(L,{k:'line',p:cur.s.p});return}
+  if(cur.k){if(!cur.go&&Math.hypot(e.clientX-cur.hold[0],e.clientY-cur.hold[1])<7)return;if(!cur.go){cur.go=true;cur.from=q}const k=cur.k0;cur.k=k.k=='line'?{...k,p:[k.p[0],SN.end(k.p[0],q,level(k.p[0],q))]}:SN.grow(stretch(k,cur.from,q));return show()}
+  if(cur.s.y=='line'){let r=cur.ru?cur.ru(q):q;cur.s.p=[cur.at.slice(0,2).concat(cur.s.w),[...SN.end(cur.at,r,level(cur.at,r)),cur.s.w]];wipe(L);wipe(T);on(L,cur.i);draw(L,{...cur.s,y:'ball',p:undefined,k:{k:'line',p:cur.s.p.map(a=>a.slice(0,2))}});SN.mark(L);tag(L,{k:'line',p:cur.s.p});return}
   const A=cur.A,D=cur.D,o=S[t],hi=t=='hi',put=(r,w)=>{A.push([r[0],r[1],w]);D.push(D[D.length-1]+dist(r,A[A.length-2]))},z=cur.end;if(z){A.pop();D.pop();cur.end=null}
   for(const v of E){
     let r=loc(wpt(v),cur.i);if(cur.ru)r=cur.ru(r);const b=A[A.length-1];
@@ -144,7 +144,7 @@ function move(e){
   const F=e.getPredictedEvents?e.getPredictedEvents():[];let f=cur.ru?cur.ru(q):q;if(F.length&&!cur.ru){const z=loc(wpt(F[F.length-1]),cur.i);if(dist(z,q)*V.s<40)f=z}tip(f);cur.t.push([e.clientX,e.clientY,performance.now()]);
 }
 function end(e){
-  const c=cur;cur=null;clearInterval(c.h);wipe(T);const t=c.tool,small=c.far<6;
+  const c=cur;cur=null;clearInterval(c.h);wipe(T);const t=c.tool,small=c.far<6;if(c.k&&!SN.ok(c.k))c.k=SN.ok(c.k0)?c.k0:null;if(small&&c.un&&!c.k&&(t=='pen'||t=='hi'))return wipe(L);   // 고른 것이 있을 때 톡 찍으면 고르기만 풀린다
   if(t=='era'){if(c.raf){cancelAnimationFrame(c.raf);cur=c;rub(c.last,c.e);cur=null;wipe(T)}const n=IT.get(c.pid);if(n!=c.b){IT.set(c.pid,c.b);change([[c.pid,n]])}if(small){const s=[...items(c.i)].reverse().find(s=>s.t=='tape'&&over(s,c.at,0));}if(S.era.back)pick(S.last=='era'?'pen':S.last);return}
   if(t!='era'&&small&&!c.k){const s=[...items(c.i)].reverse().find(s=>s.t=='tape'&&over(s,c.at,0));if(s){wipe(L);return change([[c.pid,items(c.i).map(x=>x==s?{...s,open:!s.open}:x)]],false),render()}}
   if(t=='las')return catchSel(c,small);if(t=='txt'){if(small)textAt(c.i,c.at);return}if(t=='hand')return;
@@ -223,21 +223,23 @@ function grabSel(e){                          // 고른 것을 잡았으면 true
   if(!lock){if(s){let d=r;for(const c of s)knobs(c.k).forEach((a,i)=>{const t=dist(a,q);if(t<d){d=t;n=i;m='knob';ks=c}})}
     if(!m&&!(s&&sel.auto)){if(dist(h.rot,q)<r)m='rot';else if(h.side&&dist(h.side,q)<r)m='side';else for(const k of['tl','tr','br','bl'])if(dist(h[k],q)<r)m='size'}}
   if(!m){if(s&&sel.auto)return false;if(inside(q,[h.tl,h.tr,h.br,h.bl]))m='move';else return false}
-  $('menu').hidden=true;sel.d={id:e.pointerId,m,n,q,c:mid(sel.b),s:ks,lock,e:[e.clientX,e.clientY],far:0};if(m=='knob'){const a=knobs(ks.k)[n];sel.d.o=[a[0]-q[0],a[1]-q[1]]}return true;
+  $('menu').hidden=true;SN.take(sel.i,sel.set);sel.d={id:e.pointerId,ty:e.pointerType,m,n,q,c:mid(sel.b),s:ks,lock,e:[e.clientX,e.clientY],far:0};if(m=='knob'){const a=knobs(ks.k)[n];sel.d.o=[a[0]-q[0],a[1]-q[1]]}return true;
 }
 function slideSel(e){
   const d=sel.d,q=loc(wpt(e),sel.i),c=d.c;d.far=Math.max(d.far,Math.hypot(e.clientX-d.e[0],e.clientY-d.e[1]));if(d.lock||d.far<5&&!sel.M)return;
-  if(d.m=='knob'){let t=[q[0]+d.o[0],q[1]+d.o[1]];d.g=null;
+  if(d.m=='knob'){let t=[q[0]+d.o[0],q[1]+d.o[1]];d.g=null;const sn=SN.knob(d.s.k,d.n,t);if(sn){d.t=sn.t;sel.N=new Map([[d.s,{...d.s,k:sn.k}]]);return paintSel()}
     if(d.s.k.k=='curve'){const a=knobs(d.s.k)[d.n],x=(t[0]-a[0])*V.s,y=(t[1]-a[1])*V.s;if(Math.abs(y)>=Math.abs(x)&&Math.abs(x)<Math.max(10,Math.abs(y)*.21)){t=[a[0],t[1]];d.g=[a,0]}else if(Math.abs(x)>Math.abs(y)&&Math.abs(y)<Math.max(10,Math.abs(x)*.21)){t=[t[0],a[1]];d.g=[a,1]}}   // 거의 위아래·양옆이면 똑바로
     d.t=t;sel.N=new Map([[d.s,{...d.s,k:turnKnob(d.s.k,d.n,t)}]])}
   else if(d.m=='side'){const t=one(),C=Math.cos(t.r||0),Z=Math.sin(t.r||0),dx=(q[0]-d.q[0])*C+(q[1]-d.q[1])*Z,w=Math.max(60,t.w+dx),n={...t,w};n.h=textH(n);const a=(w-t.w)/2,b=(n.h-t.h)/2;n.cx+=a*C-b*Z;n.cy+=a*Z+b*C;sel.N=new Map([[t,n]])}
-  else{let M;if(d.m=='move')M=[1,0,0,1,q[0]-d.q[0],q[1]-d.q[1]];else if(d.m=='size'){const z=Math.max(.05,dist(q,c)/dist(d.q,c));M=around(c,z,0)}else{let r=Math.atan2(q[1]-c[1],q[0]-c[0])-Math.atan2(d.q[1]-c[1],d.q[0]-c[0]);const k=Math.PI/12,t=r+sel.r,n=Math.round(t/k)*k;if(Math.abs(t-n)<.03)r=n-sel.r;M=around(c,1,r)}warp(M);return}
+  else{let M;if(d.m=='move')M=slip([1,0,0,1,q[0]-d.q[0],q[1]-d.q[1]]);else if(d.m=='size'){let z=Math.max(.05,dist(q,c)/dist(d.q,c));const s=one();if(s?.k?.k=='ell'&&s.t=='pen'){const k=xf(s,around(c,z,0)).k;z*=SN.grow(k).rx/k.rx}M=around(c,z,0)}else{let r=Math.atan2(q[1]-c[1],q[0]-c[0])-Math.atan2(d.q[1]-c[1],d.q[0]-c[0]);const k=Math.PI/12,t=r+sel.r,n=Math.round(t/k)*k;if(Math.abs(t-n)<.03)r=n-sel.r;M=around(c,1,r)}warp(M);return}
   paintSel();
 }
+/* 옮기는 도형의 중요한 점이 다른 도형의 중요한 점·선에 가까우면 그만큼 더 옮겨 딱 맞춘다 */
+const slip=M=>{const L0=[...sel.set].filter(s=>s.k&&s.t=='pen');if(!L0.length||L0.length>24)return M;const d=SN.drag(L0.map(s=>xf(s,M)));return d?mul([1,0,0,1,d[0],d[1]],M):M};
 function warp(M){sel.N=new Map([...sel.set].map(s=>[s,s.lock?s:xf(s,M)]));paintSel()}
-function paintSel(){if(!sel.M){sel.M=true;hide=sel.set;render();wipe(K)}wipe(L);$('live').style.opacity=1;on(L,sel.i);for(const s of items(sel.i))if(sel.set.has(s))draw(L,sel.N.get(s)||s,env);const d=sel.d;if(d?.m=='knob'){const z=1/V.s;L.save();L.setLineDash([5*z,5*z]);L.lineWidth=1.4*z;L.strokeStyle='#d9261c';if(d.g){const[a,h]=d.g;L.beginPath();h?(L.moveTo(0,a[1]),L.lineTo(PW,a[1])):(L.moveTo(a[0],0),L.lineTo(a[0],P[sel.i].h));L.stroke()}L.restore();const k=sel.N.get(d.s).k;if(d.t&&k.k!='line'){L.beginPath();L.arc(d.t[0],d.t[1],8*z,0,TAU);L.fillStyle='#fff';L.fill();L.lineWidth=2*z;L.strokeStyle='#d9261c';L.stroke()}if(d.s.k.k=='line'&&d.n!=1)tag(L,k,knobs(k)[d.n])}}
+function paintSel(){if(!sel.M){sel.M=true;hide=sel.set;render();wipe(K)}wipe(L);$('live').style.opacity=1;on(L,sel.i);for(const s of items(sel.i))if(sel.set.has(s))draw(L,sel.N.get(s)||s,env);SN.mark(L);const d=sel.d;if(d?.m=='knob'){const z=1/V.s;L.save();L.setLineDash([5*z,5*z]);L.lineWidth=1.4*z;L.strokeStyle='#d9261c';if(d.g){const[a,h]=d.g;L.beginPath();h?(L.moveTo(0,a[1]),L.lineTo(PW,a[1])):(L.moveTo(a[0],0),L.lineTo(a[0],P[sel.i].h));L.stroke()}L.restore();const k=sel.N.get(d.s).k;if(d.t&&k.k!='line'){L.beginPath();L.arc(d.t[0],d.t[1],8*z,0,TAU);L.fillStyle='#fff';L.fill();L.lineWidth=2*z;L.strokeStyle='#d9261c';L.stroke()}if(d.s.k.k=='line'&&d.n!=1)tag(L,k,knobs(k)[d.n])}}
 function dropSel(ok){
-  const d=sel.d;sel.d=null;if(!sel.M){if(ok&&d&&d.far<6&&d.m!='knob')menu();return}hide=null;sel.M=false;wipe(L);const N2=sel.N;sel.N=null;if(!ok){marks();return render()}
+  const d=sel.d;sel.d=null;if(!sel.M){if(ok&&d&&d.far<6){if(d.m!='knob')menu();else if(sel.auto&&d.ty!='touch')unsel()}return}hide=null;sel.M=false;wipe(L);const N2=sel.N;sel.N=null;if(!ok){marks();return render()}
   const i=sel.i,A=items(i).map(s=>N2.get(s)||s),moved=[...sel.set].map(s=>N2.get(s)||s),c=mid(unite(moved)),j=pageAt(c[1]+Y[i]);sel.auto=false;
   if(j!=i&&ready(j)){const D=[1,0,0,1,0,Y[i]-Y[j]],m=moved.map(s=>xf(s,D)),k=new Set(moved);change([[P[i].id,A.filter(s=>!k.has(s))],[P[j].id,[...items(j),...m]]]);select(j,m)}
   else{change([[sel.pid,A]]);sel.set=new Set(moved);if(d&&d.m=='knob'&&sel.set.size==1&&!sel.full)sel.auto=true;box()}render();
@@ -278,10 +280,10 @@ const palmy=()=>performance.now()-lastPen<1500;       // 쓰는 중에 놓인 �
 const F=new Map();let g=null,glide=0,press=null,lp;
 const cen=()=>{const p=[...F.values()];return[p.reduce((t,a)=>t+a[0],0)/p.length-R0.left,p.reduce((t,a)=>t+a[1],0)/p.length-R0.top]},spread=()=>{const p=[...F.values()];return p[1]?[Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),Math.atan2(p[1][1]-p[0][1],p[1][0]-p[0][0])]:[0,0]};
 function grab(){rect();const c=cen(),[d,a]=spread();g={...(g||{t:performance.now(),m:0,v0:{...V}}),n:F.size,top:Math.max(g?.top||0,F.size),v:{...V},c,d,a,l:[[...c,performance.now()]]};
-  if(F.size==2&&sel&&!sel.M&&!sel.d){const h=pads(),q=loc([(c[0]-V.x)/V.s,(c[1]-V.y)/V.s],sel.i);if(inside(q,[h.tl,h.tr,h.br,h.bl])&&![...sel.set].some(s=>s.lock))g.sel=q}}
+  if(F.size==2&&sel&&!sel.M&&!sel.d){const h=pads(),q=loc([(c[0]-V.x)/V.s,(c[1]-V.y)/V.s],sel.i);if(inside(q,[h.tl,h.tr,h.br,h.bl])&&![...sel.set].some(s=>s.lock)){g.sel=q;SN.take(sel.i,sel.set)}}}
 function pan(){
   const c=cen(),[d,a]=spread();g.m=Math.max(g.m,Math.hypot(c[0]-g.c[0],c[1]-g.c[1])+(g.d?Math.abs(d/g.d-1)*200:0));if(g.m>8)clearTimeout(lp);
-  if(g.sel){if(g.m<8&&!sel.M)return;$('menu').hidden=true;const M=mul([1,0,0,1,(c[0]-g.c[0])/V.s,(c[1]-g.c[1])/V.s],around(g.sel,d/g.d,a-g.a));return warp(M)}
+  if(g.sel){if(g.m<8&&!sel.M)return;$('menu').hidden=true;const M=mul([1,0,0,1,(c[0]-g.c[0])/V.s,(c[1]-g.c[1])/V.s],around(g.sel,d/g.d,a-g.a));return warp(slip(M))}
   if(g.m<5)return;const s=Math.min(8,Math.max(zmin(),g.v.s*(g.d?d/g.d:1))),z=s/g.v.s;V.s=s;V.x=c[0]-(g.c[0]-g.v.x)*z;V.y=c[1]-(g.c[1]-g.v.y)*z;keep();$('menu').hidden=true;hideTx();g.l.push([...c,performance.now()]);if(g.l.length>6)g.l.shift();if(!g.r)g.r=requestAnimationFrame(()=>{if(g){g.r=0;render(true)}});
 }
 function letgo(){
@@ -306,7 +308,7 @@ desk.addEventListener('pointerdown',e=>{
   if(e.pointerType=='touch'&&(F.size||cur)){if(cur&&cur.ty=='touch'){F.set(cur.id,cur.xy||[e.clientX,e.clientY]);drop()}F.set(e.pointerId,[e.clientX,e.clientY]);return grab()}
   if(e.pointerType=='pen'&&cur?.ty=='pen'){lg('뗌 빠짐');clearTimeout(lp);settle()}if(e.pointerType=='pen'&&lasOn){lasOn.end=performance.now();lasOn=null}
   if(cur||lasOn||e.button>0&&e.button!=5)return;if(F.size){F.clear();g=null;render()}$('menu').hidden=true;
-  if(S.tool=='laser')return laser(e,0);unsel();if(begin(e)){cur.xy=[e.clientX,e.clientY];if(S.tool=='las'||S.tool=='txt'){const x=e.clientX,y=e.clientY;clearTimeout(lp);lp=setTimeout(()=>{if(cur&&cur.far<6){cur=null;wipe(L);longAt(e,x,y)}},520)}}
+  if(S.tool=='laser')return laser(e,0);const un=!!sel;unsel();if(begin(e)){cur.un=un;cur.xy=[e.clientX,e.clientY];if(S.tool=='las'||S.tool=='txt'){const x=e.clientX,y=e.clientY;clearTimeout(lp);lp=setTimeout(()=>{if(cur&&cur.far<6){cur=null;wipe(L);longAt(e,x,y)}},520)}}
 });
 desk.addEventListener('pointermove',e=>{
   const pen=e.pointerType=='pen';if(sel?.d&&e.pointerId==sel.d.id){if(pen)lastPen=performance.now();return slideSel(e)}if(lasOn&&e.pointerId==lasOn.id)return laser(e,1);
